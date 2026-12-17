@@ -1,0 +1,74 @@
+# Take Over Mars — Codemagic build pipeline (free tier, mac_mini_m2).
+#
+# Mirrors The Gambler's pipeline: archives the app, signs it for the
+# App Store with Sidney's distribution credentials, and uploads the
+# .ipa to App Store Connect so it appears in TestFlight. It deliberately
+# does NOT submit anything for App Review — that final tap is Sidney's,
+# after he has played and approved the build.
+#
+# Before the first run, Sidney needs to:
+#   T1. Create the App Store Connect app record
+#       (name "Take Over Mars", bundle ID com.sidneywhite.takeovermars,
+#        SKU, price tier $0.99 — a PAID download, same as The Gambler).
+#   T2. Create the in-app purchase products in App Store Connect
+#       (product IDs are listed in ../BUILD-NOTES.md, Monetization).
+#       IAP products must exist before the first submission that
+#       references them, or review will reject the shop.
+#   T3. The App Store Connect API key integration named "codemagic"
+#       already exists from The Gambler — reuse it.
+#   T4. Connect this repo in Codemagic (same personal account as
+#       The Gambler, 500 free macOS minutes/month shared).
+workflows:
+  ios-testflight:
+    name: Take Over Mars — iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      groups:
+        - signing
+      # No ios_signing block here ON PURPOSE (same lesson as The Gambler
+      # builds 1–2): declaring one makes Codemagic demand a provisioning
+      # profile BEFORE the build starts. Signing is handled by the
+      # scripts below (fetch-signing-files --create + use-profiles).
+      vars:
+        XCODE_PROJECT: ios/BuildOnMars.xcodeproj
+        XCODE_SCHEME: BuildOnMars
+        BUNDLE_ID: com.sidneywhite.takeovermars
+      xcode: latest
+    scripts:
+      - name: Initialize the signing keychain
+        script: |
+          keychain initialize
+      - name: Fetch signing files (creates the App ID / profiles if needed)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+      - name: Add the signing certificates to the keychain
+        script: |
+          keychain add-certificates
+      - name: Apply provisioning profiles to the project
+        script: |
+          xcode-project use-profiles
+      - name: Bump build number above the latest TestFlight build
+        script: |
+          latest=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" 2>/dev/null || echo 0)
+          next=$((latest + 1))
+          if [ "$next" -lt 1 ]; then next=1; fi
+          echo "Setting CFBundleVersion to $next"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $next" ios/BuildOnMars/Info.plist
+      - name: Build the .ipa
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        # submit_to_app_store is intentionally absent: review submission
+        # is Sidney's own tap, after his review of the tested build.
