@@ -17,7 +17,17 @@
 #   T3. The App Store Connect API key integration named "codemagic"
 #       already exists from The Gambler — reuse it.
 #   T4. Connect this repo in Codemagic (same personal account as
-#       The Gambler, 500 free macOS minutes/month shared).
+#       The Gambler, 250 free macOS minutes/month shared).
+#
+# Signing-key note (2026-12-17): Codemagic's UI offers no way to import
+# the existing certificate private key into this app's "signing" group
+# (bulk import is a Teams/global feature), and the first build failed at
+# fetch-signing-files with "Cannot save Signing Certificates without
+# certificate private key". The two signing steps below therefore
+# generate a fresh private key ON the build machine and export it for
+# the Codemagic tools; fetch-signing-files --create then creates a new
+# distribution certificate for this app under the same Apple account.
+# The key never leaves the build machine and is never committed.
 workflows:
   ios-testflight:
     name: Take Over Mars — iOS TestFlight
@@ -43,10 +53,16 @@ workflows:
           keychain initialize
       - name: Fetch signing files (creates the App ID / profiles if needed)
         script: |
+          KEY_FILE="$HOME/tom_certificate_private_key.pem"
+          if [ ! -f "$KEY_FILE" ]; then openssl genrsa -out "$KEY_FILE" 2048; fi
+          export CERTIFICATE_PRIVATE_KEY=$(cat "$KEY_FILE")
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE --create
       - name: Add the signing certificates to the keychain
         script: |
+          KEY_FILE="$HOME/tom_certificate_private_key.pem"
+          if [ ! -f "$KEY_FILE" ]; then openssl genrsa -out "$KEY_FILE" 2048; fi
+          export CERTIFICATE_PRIVATE_KEY=$(cat "$KEY_FILE")
           keychain add-certificates
       - name: Apply provisioning profiles to the project
         script: |
