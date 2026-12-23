@@ -112,6 +112,13 @@
   .card h3{margin:0 0 8px;color:#ffcf4d;font-size:19px;letter-spacing:1px}
   .card p{margin:6px 0;font-size:16px;line-height:1.45}
   #mapOvl{background:rgba(8,6,10,.92);justify-content:flex-start;overflow-y:auto}
+   .actHead{grid-column:1/-1;text-align:left;color:#ffcf4d;font-size:13px;font-weight:900;letter-spacing:1.5px;margin:10px 0 0;padding:0 2px}
+   /* v10 SUBSCRIPTION GATE — above the game overlays (loadVeil is 80);
+      while it is up the world is paused and it has no close button */
+   #subOvl{z-index:70;background:rgba(5,5,10,.9)}
+   #subOvl>.card{margin:auto;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+   #subMsg{min-height:22px;color:#ffcf4d;font-size:14px;font-weight:700;margin-top:10px}
+   #subPrice{font-size:24px;font-weight:900;color:#ffcf4d;margin:4px 0}
   #mapGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%;max-width:560px;margin-top:12px}
   .reg{border-radius:10px;padding:8px 6px;font-size:12px;font-weight:700;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfd6de}
   .reg small{display:block;font-weight:600;opacity:.7;font-size:10px}
@@ -265,6 +272,21 @@
   <button class="bigbtn" id="endBtn" style="font-size:16px;padding:11px 30px">CONTINUE</button></div>
 </div>
 
+<div id="subOvl" class="ovl" style="display:none">
+  <div class="card"><h3>🔴 TAKE OVER MARS — THE FULL CAMPAIGN</h3>
+  <p>You've touched down on Mars, Commander. The free taste ends here —
+     the full campaign — all 30 regions, pole to pole — is for subscribers.</p>
+  <p id="subPrice">$2.99 / month</p>
+  <p style="font-size:14px;opacity:.85">Free download. The subscription unlocks the whole game.
+     It auto-renews monthly; cancel anytime in Settings. Apple charges your Apple ID.
+     Your save is kept either way — subscribing picks up right where you stand.</p>
+  <button class="bigbtn" id="btnSub" style="font-size:17px;padding:12px 30px">SUBSCRIBE</button>
+  <button class="smbtn" id="btnSubRestore">RESTORE PURCHASES</button>
+  <div id="subMsg"></div>
+  <button class="smbtn" id="btnSubPreview" style="display:none">PREVIEW ONLY — KEEP PLAYING</button>
+  </div>
+</div>
+
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -387,6 +409,42 @@ const STRUCTS=[
  {id:'green',name:'Greenhouse',cost:25,job:'Grows food and oxygen for the colony',order:4},
  {id:'depot',name:'Supply Depot',cost:15,job:'Stores materials — faster building',order:5},
  {id:'water',name:'Water Extractor',cost:25,job:'Pulls water from Mars ice — every Earth-like colony needs it',order:6}];
+/* ============================== CHAPTERS (v10) ==============================
+   The approved 30-chapter plan (Sidney, Dec 22, 2026): region N IS
+   chapter N, five acts of six. Titles/tags come straight from the plan.
+   Flags wired into gameplay today: martians (raids + the final wave
+   start at Ch. 3), tank (the tank arrives at Ch. 9), night (Ch. 5 and
+   Ch. 12 run at dusk). Plan systems not built yet are tracked in
+   build-audit-2026-12-22.md §3; MODES carries built:false honestly. */
+const ACTS=[
+ {n:'ACT I',name:'FIRST FOOTING'},
+ {n:'ACT II',name:'THE WIDE NORTH'},
+ {n:'ACT III',name:'THE EQUATOR WAR'},
+ {n:'ACT IV',name:'THE OLD SOUTH'},
+ {n:'ACT V',name:'THE DEEP SOUTH AND THE POLE'}];
+const CHAPTER_FEATS=[
+ 'The landing — build your first settlement','Rival landers — build bigger, hold your ground',
+ 'First Martian wave — defend the colony','Walls up — Martians go for your buildings',
+ 'Night defense — floodlights earn their keep','Act I finale — rivals and Martians together',
+ 'Power grid — solar fades, batteries matter','Dust storms — defend on battery power',
+ 'THE TANK ARRIVES — drive it, shoot the cannon','Canyon chokepoint — hold the pass',
+ 'Water mining — the greenhouse chain begins','Act II finale — two-wave night assault',
+ 'Burrowers — seismic sensors watch below','Escort — protect the supply convoy',
+ 'High ground — heat zones are a weapon','Tank cannon upgrade — armored carriers',
+ 'Two bases — hold two settlements at once','The great canyon — defend both rims',
+ 'Weathering — repairs become a real job','Martian flyers — anti-air or the sky owns you',
+ 'Blackout — fight by the narrator’s voice','Armor war — war machines vs your tank',
+ 'Science runs — samples under fire','Act IV finale — three-wave siege',
+ 'Canyon fortress — vertical defense','The basin siege — waves from every side',
+ 'Elite Martians — faster, tougher, smarter','Hellas — the biggest battle yet',
+ 'The staging ground — build the polar base','THE FINALE — YOU TOOK OVER MARS'];
+const CHAPTERS=REGIONS.map((r,i)=>({ch:i+1,act:Math.floor(i/6),feat:CHAPTER_FEATS[i],
+  martians:i>=2,tank:i>=8,night:(i===4||i===11)}));
+const MODES=[
+ {id:'holdout',name:'Endless Holdout',built:false},
+ {id:'weekly',name:'Weekly Challenge Region',built:false},
+ {id:'hardmars',name:'Hard Mars (New Game+)',built:false},
+ {id:'drops',name:'Monthly content drops',built:false}];
 /* v8.6: each row carries a 5th field — the App Store product slug.
    Full product ID = 'com.sidneywhite.takeovermars.' + slug (see IAP). */
 const SHOP=[
@@ -2164,7 +2222,8 @@ const store=(()=>{
 })();
 function saveGame(){
   const data={taken:G.taken,region:G.region,hull:G.hull,settlement:G.settlement||null,
-    narr:Narr.on,muted:muted,seenHow:!!G.seenHow,won:!!G.won,v:8};
+    narr:Narr.on,muted:muted,seenHow:!!G.seenHow,won:!!G.won,v:8,
+    gateFree:(window.Gate?window.Gate.free:0)};
   SAVE=data;store.set(SAVE_KEY,JSON.stringify(data));
 }
 function loadSave(){
@@ -2866,8 +2925,11 @@ function startGround(regionIdx){
   $('inv').style.display='flex';renderInv();actLabel92='x'; /* v9.2: the carried pack rides on the ground */
   hideOverlays();showControls(true);
   $('palette').style.display='flex';
-  toast('LANDED — '+REGIONS[regionIdx][1].toUpperCase(),2400);
+  const CH=CHAPTERS[regionIdx];
+  toast('CHAPTER '+CH.ch+' — '+REGIONS[regionIdx][1].toUpperCase()+' · '+ACTS[CH.act].n+': '+ACTS[CH.act].name,2600);
+  Gate.onLanding();
   phaseIntro('ground');
+  setTimeout(()=>{if(G.phase==='ground')say('Chapter '+CH.ch+'. '+CH.feat+'.','story');},4200);
   /* landing dust ring around the pad */
   W.bursts.spawn(new THREE.Vector3(0,W.H(0,9)+.4,9),0xd9a068,26,5,1.5);
   W.rings.spawn(new THREE.Vector3(0,W.H(0,9)+.5,9),0xffcf4d,9);
@@ -2897,6 +2959,10 @@ function buildGround(regionIdx){
   const type=REGIONS[regionIdx][2],seed=regionIdx*13.73+3.1;
   const scene=new THREE.Scene();
   const sun=marsSky(scene);
+  /* v10: night chapters (plan Ch. 5 / Ch. 12) run at dusk — low sun,
+     darker, tighter fog. Lighting flag only; floodlight gameplay is a
+     later content pass (audit §3). */
+  if(CHAPTERS[regionIdx].night){sun.intensity=1.15;scene.fog.color.setHex(0x8a6248);scene.fog.near=38;scene.fog.far=210;}
   makeFxLights(scene);
   scene.add(buildTerrain(type,seed));
   const H=(x,z)=>terrainHeight(x,z,seed);
@@ -2951,13 +3017,18 @@ function buildGround(regionIdx){
   const smoke=new SmokeSys(scene,false),trail=new SmokeSys(scene,true);
   const padS={id:'pad',g:pad,hp:200,max:200,pos:new THREE.Vector3(0,H(0,9),9)};
   const rover=buildRover();rover.position.set(11,H(11,14),14);rover.rotation.y=-.5;scene.add(rover);
-  /* v9 (feature 5): the tank parks on the other side of the pad. Both are
-     DRIVABLE now — the ambient rover patrol is gone; they wait by the
-     landing site until the Commander gets in. */
-  const tank=buildTank();tank.position.set(-16,H(-16,10),10);tank.rotation.y=.5;scene.add(tank);
+  /* v9 (feature 5): the vehicles park by the pad, DRIVABLE — the ambient
+     rover patrol is gone; they wait by the landing site until the
+     Commander gets in.
+     v10 CHAPTER GATE (approved plan): THE TANK ARRIVES at Chapter 9 —
+     before that, only the rover is on the ground. */
   const vehicles=[
-    {kind:'rover',g:rover,pos:rover.position,vel:new THREE.Vector3(),heading:-.5,hp:90,max:90,speedMax:8.5},
-    {kind:'tank',g:tank,pos:tank.position,vel:new THREE.Vector3(),heading:.5,hp:240,max:240,speedMax:5.6}];
+    {kind:'rover',g:rover,pos:rover.position,vel:new THREE.Vector3(),heading:-.5,hp:90,max:90,speedMax:8.5}];
+  let tank=null;
+  if(CHAPTERS[regionIdx].tank){
+    tank=buildTank();tank.position.set(-16,H(-16,10),10);tank.rotation.y=.5;scene.add(tank);
+    vehicles.push({kind:'tank',g:tank,pos:tank.position,vel:new THREE.Vector3(),heading:.5,hp:240,max:240,speedMax:5.6});
+  }
   /* v8.4: a supply cache and a comms mast by the pad — the base reads
      as inhabited from the very first landing, before a single build */
   const cacheG=new THREE.Group();cacheG.position.set(-6.5,H(-6.5,13),13);scene.add(cacheG);
@@ -2972,7 +3043,7 @@ function buildGround(regionIdx){
   buildPaletteUI(0);
   return{scene,sun,seed,type,H,pad,padS,ship,crew,leader,ring,tag,tagCv,tg,tagTex,dust,devil,sheets,rings,puffs,bolts,bursts,smoke,trail,embers,
     structs:[padS],idleT:0,docWork:null,ceremony:null,waveSkyT:0,rivalLander:null,hullSaid:false,
-    materials:80,selStruct:0,built:0,goal:8,camYaw:Math.PI,fireT:0,turretT:0,ready:false,waveDone:false,rover,tank,vehicles,
+    materials:80,selStruct:0,built:0,goal:8,camYaw:Math.PI,fireT:0,turretT:0,ready:false,waveDone:!CHAPTERS[regionIdx].martians,rover,tank,vehicles,
     /* v9 state: survival, vehicles, interiors, ground raids, melee */
     surv:{o2:100,h2o:100,warnO2:false,warnH2O:false},vehicle:null,inside:null,interiors:{},
     /* v9.2 hands-on: carried pack + what's in his hand */
@@ -4101,7 +4172,7 @@ function updateGround(dt){
   /* v9 RAIDS (feature 1): the Martians are ALREADY here — hunting packs
      come at the colony while you build, in EVERY region from region 1.
      They go for you and for your structures. First pack ~26s in. */
-  if(w.waveState==='build'&&!w.over){
+  if(w.waveState==='build'&&!w.over&&CHAPTERS[w.region].martians){
     w.raidT-=dt;
     if(w.raidT<=0&&w.martians.length<6){
       w.raidT=Math.max(16,30-w.region*.6)+Math.random()*8;
@@ -4111,7 +4182,7 @@ function updateGround(dt){
   }
   /* --- Martian wave — v9 (feature 2): EVERY region, once the build-out
      is done. Count, armor and speed all scale. Survive it to claim. --- */
-  if(w.built>=w.goal&&w.waveState==='build'&&!w.rivalLander){
+  if(w.built>=w.goal&&w.waveState==='build'&&!w.rivalLander&&CHAPTERS[w.region].martians){
     w.waveState='wave';w.waveSkyT=3;toast('⚠ MARTIAN WAVE INCOMING',2600);beep(180,.25,'sawtooth',.06);shriek();setTimeout(shriek,450);
     say('Martian wave incoming! Defend the colony — hold FIRE and your suit will aim.','warn');
     spawnMartians(w,4+Math.ceil(w.region*.8),52);
@@ -4283,9 +4354,11 @@ function showMap(){
   $('mapSub').textContent=takenCount+' of 30 regions held — '+(Math.round(takenCount/30*100))+'% of Mars';
   let nextIdx=0;while(nextIdx<30&&G.taken[nextIdx])nextIdx++;
   REGIONS.forEach((r,i)=>{
+    if(i%6===0){const h=document.createElement('div');h.className='actHead';
+      h.textContent=ACTS[i/6].n+' — '+ACTS[i/6].name;grid.appendChild(h);}
     const d=document.createElement('div');
     d.className='reg'+(G.taken[i]?' taken':(i===nextIdx?' next':''));
-    d.innerHTML=r[0]+' · '+r[1]+'<small>'+(G.taken[i]?'✓ HELD':(i===nextIdx?'▶ NEXT':'LOCKED'))+'</small>';
+    d.innerHTML='CH '+(i+1)+' · '+r[0]+' '+r[1]+'<small>'+(G.taken[i]?'✓ HELD':(i===nextIdx?'▶ NEXT':'LOCKED'))+'</small>';
     grid.appendChild(d);
   });
   $('mapOvl').style.display='flex';
@@ -4429,6 +4502,104 @@ const IAP={
 window.__storekitResult=function(productId,status,error){try{IAP.onResult(productId,status,error);}catch(e){}};
 window.__storekitProducts=function(list){try{IAP.onProducts(list);}catch(e){}};
 window.__storekitOwned=function(ids){try{IAP.onOwned(ids);}catch(e){}};
+/* ============================== SUBSCRIPTION GATE (v10) ==============================
+   Sidney's ruling (Dec 22, 2026): the app is a FREE download; the
+   player gets the briefing, the Earth fight, the launch, the race and
+   the Mars landing free — plus 30 SECONDS of play after touchdown.
+   Then the subscription ($2.99/month, App Store product
+   com.sidneywhite.takeovermars.premium.monthly) is required to keep
+   playing. A lapsed subscriber keeps their save but cannot advance.
+
+   The split mirrors The Gambler's build 15:
+   - NATIVE (StoreManager.swift in the iOS shell) owns StoreKit: it
+     loads the product, reads entitlement from
+     Transaction.currentEntitlements, runs purchase / restore
+     (AppStore.sync), and pushes state here through the "marsStore"
+     message handler as MarsStore.receiveState({subscribed, price,
+     productAvailable, productID, message?}).
+   - HERE, MarsStore holds that state — LOCKED BY DEFAULT
+     (subscribed:false). Only a native state push can open it.
+   - Gate counts the free seconds. The counter persists in the
+     campaign save (gateFree), so quitting and relaunching does not
+     hand out a fresh 30 seconds. It only advances during unpaused
+     ground play after a landing, and only while unsubscribed.
+   - IN THIS WEB PREVIEW there is no native handler, so SUBSCRIBE /
+     RESTORE answer honestly (nothing is sold here) and a PREVIEW
+     ONLY continue button is rendered — only when no bridge exists.
+     Inside the app the handler is always registered, so that button
+     can never appear there. */
+const SUB_PRODUCT_ID='com.sidneywhite.takeovermars.premium.monthly';
+const MarsStore={
+  subscribed:false, /* LOCKED BY DEFAULT — only StoreKit opens this */
+  price:'$2.99',productAvailable:false,productID:SUB_PRODUCT_ID,
+  bridge:!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.marsStore),
+  post(msg){try{window.webkit.messageHandlers.marsStore.postMessage(msg);return true;}catch(e){return false;}},
+  receiveState(next){
+    if(!next||typeof next!=='object')return;
+    if(typeof next.subscribed==='boolean')this.subscribed=next.subscribed;
+    if(typeof next.price==='string'&&next.price)this.price=next.price;
+    if(typeof next.productAvailable==='boolean')this.productAvailable=next.productAvailable;
+    if(typeof next.message==='string')Gate.setMsg(next.message);
+    Gate.render();
+    if(this.subscribed)Gate.onUnlocked();
+    else Gate.maybeShow();
+  },
+  purchase(){if(!this.bridge){Gate.previewMsg('subscribe');return;}
+    Gate.setMsg('Asking Apple…');this.post({action:'purchase'});},
+  restore(){if(!this.bridge){Gate.previewMsg('restore');return;}
+    Gate.setMsg('Restoring your purchases from Apple…');this.post({action:'restore'});},
+  refresh(){if(this.bridge)this.post({action:'refresh'});}
+};
+window.MarsStore=MarsStore;
+const Gate={
+  FREE:30,free:0,landed:false,shown:false,previewPass:false,_saveT:0,
+  onLanding(){this.landed=true;},
+  tick(dt){
+    if(!this.landed||this.previewPass||MarsStore.subscribed)return;
+    if(G.phase!=='ground'||G.paused||!W||W.over)return;
+    if(this.free<this.FREE){
+      this.free+=dt;this._saveT+=dt;
+      if(this._saveT>5){this._saveT=0;saveGame();}
+      if(this.free>=this.FREE){this.free=this.FREE;saveGame();this.show();}
+    }else this.show();
+  },
+  maybeShow(){
+    if(this.previewPass||MarsStore.subscribed)return;
+    if(this.landed&&this.free>=this.FREE&&G.phase==='ground')this.show();
+  },
+  show(){
+    if(this.shown||MarsStore.subscribed)return;
+    this.shown=true;this.render();
+    $('subOvl').style.display='flex';
+    G.paused=true;const pb=$('pauseBtn');if(pb)pb.textContent='▶';
+    try{Narr.stop();}catch(e){}
+  },
+  hide(){
+    if(!this.shown)return;
+    this.shown=false;$('subOvl').style.display='none';
+    if(G.paused){G.paused=false;const pb=$('pauseBtn');if(pb)pb.textContent='⏸';}
+  },
+  onUnlocked(){if(this.shown){this.hide();toast('⭐ SUBSCRIBED — THE WHOLE CAMPAIGN IS YOURS',2400);}},
+  render(){
+    const p=$('subPrice');if(p)p.textContent=MarsStore.price+' / month';
+    const b=$('btnSubPreview');if(b)b.style.display=MarsStore.bridge?'none':'block';
+  },
+  setMsg(t){const m=$('subMsg');if(m)m.textContent=t||'';},
+  previewMsg(kind){
+    this.setMsg(kind==='restore'
+      ?'PREVIEW — restores run in the App Store app. Nothing was changed.'
+      :'PREVIEW — subscriptions are sold in the App Store app, not in this preview. Nothing was charged.');
+  },
+  previewContinue(){ /* session-only, and the button that calls this is
+     rendered only when NO native bridge exists — unreachable in the app */
+    this.previewPass=true;this.hide();}
+};
+window.Gate=Gate;
+$('btnSub').addEventListener('click',()=>MarsStore.purchase());
+$('btnSubRestore').addEventListener('click',()=>MarsStore.restore());
+$('btnSubPreview').addEventListener('click',()=>Gate.previewContinue());
+MarsStore.refresh();
+
 function shopSay(t){$('shopMsg').textContent=t;}
 /* buyItem(s, btn): ONE entry point for every BUY tap.
    Bridge present  → ask Apple; unlock happens ONLY in onResult.
@@ -4522,6 +4693,7 @@ function loop(){
   /* fps meter (QA + HUD diagnostics) */
   G._fpsN++;G._fpsT+=rawDt;
   if(G._fpsT>=1){G.fps=Math.round(G._fpsN/G._fpsT);G._fpsN=0;G._fpsT=0;}
+  try{Gate.tick(dt);}catch(e){}
   if(G.paused){ /* frozen world, still rendering — v8.5: throttled to
      ~12fps while paused so an open panel (Mission Control, shop)
      gets the main thread for smooth scrolling/typing on a phone;
@@ -4930,6 +5102,11 @@ window.TOM={
   mcMicInfo(){const b=document.getElementById('mcMic'),n=document.getElementById('mcMicNote');return{supported:MC.srSupported,listening:!!MC.rec,btn:b?b.textContent:'',btnVisible:b?getComputedStyle(b).display!=='none':false,note:n?n.textContent:''};},
   narrState(){return{state:Narr.state,primed:Narr.primed,unlocked:Narr.unlocked,on:Narr.on,queue:(Narr.queue?Narr.queue.length:0)+(Narr.cur?1:0)};},
   iapState(){return{bridge:IAP.bridge,owned:Object.keys(IAP.owned),pending:Object.keys(IAP.pending),prices:Object.assign({},IAP.prices),restoring:IAP.restoring};},
+  gateState(){return{free:Math.round(Gate.free*10)/10,FREE:Gate.FREE,landed:Gate.landed,shown:Gate.shown,previewPass:Gate.previewPass,subscribed:MarsStore.subscribed,price:MarsStore.price,bridge:MarsStore.bridge,productID:MarsStore.productID,subOvl:$('subOvl').style.display};},
+  setSubscribed(v){MarsStore.receiveState({subscribed:!!v});return MarsStore.subscribed;},
+  chapter(i){const c=CHAPTERS[i];return c?{ch:c.ch,act:ACTS[c.act].n+' — '+ACTS[c.act].name,feat:c.feat,martians:c.martians,tank:c.tank,night:c.night}:null;},
+  modes(){return MODES.map(m=>({id:m.id,name:m.name,built:m.built}));},
+  vehicles(){return W?W.vehicles.map(v=>v.kind):null;},
   shopOpen(){return $('shopOvl').style.display==='flex';},
   shopButtons(){return Array.prototype.map.call(document.querySelectorAll('.buyBtn'),b=>({text:b.textContent,cls:b.className}));},
   shopMsg(){const m=$('shopMsg');return m?m.textContent:'';},
@@ -5139,6 +5316,7 @@ setObj('');setStats('');
     G.settlement=(typeof s.settlement==='string')?s.settlement:null;G.seenHow=!!s.seenHow;G.won=!!s.won;
     if(s.muted){muted=true;$('muteBtn').textContent='🔇';}
     if(s.narr===false){Narr.on=false;$('narrBtn').textContent='🎙 VOICE OFF';}
+    if(typeof s.gateFree==='number'&&s.gateFree>0&&window.Gate)Gate.free=Math.min(Gate.FREE,s.gateFree);
   }catch(e){/* a corrupt save must never brick the title screen */}
 })();
 refreshTitleButtons();
