@@ -14,6 +14,7 @@
 		B2000000000000000000001C /* Web in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000017 /* Web */; };
 		B2000000000000000000001D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000016 /* PrivacyInfo.xcprivacy */; };
 		B2000000000000000000001F /* StoreKitBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000001E /* StoreKitBridge.swift */; };
+		B2000000000000000000002F /* StoreManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000002E /* StoreManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		B20000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B20000000000000000000013 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
 		B2000000000000000000001E /* StoreKitBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitBridge.swift; sourceTree = "<group>"; };
+		B2000000000000000000002E /* StoreManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreManager.swift; sourceTree = "<group>"; };
 		B20000000000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B20000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B20000000000000000000016 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -61,6 +63,7 @@
 				B20000000000000000000011 /* BuildOnMarsApp.swift */,
 				B20000000000000000000012 /* ContentView.swift */,
 				B2000000000000000000001E /* StoreKitBridge.swift */,
+				B2000000000000000000002E /* StoreManager.swift */,
 				B20000000000000000000005 /* Views */,
 				B20000000000000000000017 /* Web */,
 				B20000000000000000000014 /* Assets.xcassets */,
@@ -153,6 +156,7 @@
 				B20000000000000000000019 /* ContentView.swift in Sources */,
 				B2000000000000000000001A /* WebView.swift in Sources */,
 				B2000000000000000000001F /* StoreKitBridge.swift in Sources */,
+				B2000000000000000000002F /* StoreManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
