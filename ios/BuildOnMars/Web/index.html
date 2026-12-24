@@ -124,6 +124,14 @@
   .reg small{display:block;font-weight:600;opacity:.7;font-size:10px}
   .reg.taken{background:rgba(38,110,52,.75);color:#eaffef;border-color:#57d977}
   .reg.next{background:rgba(146,96,10,.85);color:#fff3d6;border-color:#ffcf4d}
+  /* v12 MODES overlay — same full-screen scroll pattern as the map */
+  #modesOvl{background:rgba(8,6,10,.94);justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+  #modesList{width:100%;max-width:560px;margin-top:12px}
+  .modeCard{box-sizing:border-box;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;margin:0 0 12px;text-align:left;width:100%}
+  .modeCard h3{margin:0 0 4px;color:#ffcf4d;font-size:16px;letter-spacing:.5px}
+  .modeCard p{margin:4px 0;font-size:13.5px;line-height:1.4;opacity:.92}
+  .modeCard .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+  .modeCard .mbtn{margin-top:9px}
   #msg{position:fixed;left:0;right:0;top:15%;text-align:center;z-index:15;pointer-events:none;color:#fff;font-size:21px;font-weight:900;letter-spacing:1px;text-shadow:0 3px 12px rgba(0,0,0,.85);opacity:0;transition:opacity .25s;padding:0 20px}
   /* v8.4.1 SHOP REBUILD (Sidney, Dec 15 ~11:52 PM: "when I hit shop the
      screen is not stable and I can't click on if I want to buy on
@@ -265,6 +273,14 @@
   <p id="mapSub" style="opacity:.85;margin:4px 0 0"></p>
   <div id="mapGrid"></div>
   <button class="bigbtn" id="btnMapGo" style="font-size:16px;padding:11px 30px">FLY TO NEXT REGION ▶</button>
+  <button class="smbtn" id="btnModes" style="margin-top:10px">⭐ MODES — HOLDOUT · WEEKLY · HARD MARS · DROPS</button>
+</div>
+
+<div id="modesOvl" class="ovl">
+  <h2 style="margin:16px 0 0">⭐ MODES</h2>
+  <p style="opacity:.85;margin:4px 0 0">Subscriber extras — hold what you took, chase the week, conquer Hard Mars.</p>
+  <div id="modesList"></div>
+  <button class="bigbtn" id="btnModesBack" style="font-size:16px;padding:11px 30px">◀ CAMPAIGN MAP</button>
 </div>
 
 <div id="endOvl" class="ovl" style="background:rgba(5,5,10,.55)">
@@ -408,7 +424,15 @@ const STRUCTS=[
  {id:'turret',name:'Defense Turret',cost:40,job:'Shoots Martians and landers for you',order:3},
  {id:'green',name:'Greenhouse',cost:25,job:'Grows food and oxygen for the colony',order:4},
  {id:'depot',name:'Supply Depot',cost:15,job:'Stores materials — faster building',order:5},
- {id:'water',name:'Water Extractor',cost:25,job:'Pulls water from Mars ice — every Earth-like colony needs it',order:6}];
+ {id:'water',name:'Water Extractor',cost:25,job:'Pulls water from Mars ice — every Earth-like colony needs it',order:6},
+ /* v11 CONTENT PASS 1 (Dec 23): the plan's chapter systems begin.
+    minR = first region index (chapter-1) where the structure unlocks. */
+ {id:'wall',name:'Barricade Wall',cost:10,job:'Cheap armor — Martians must chew through it before your real buildings',order:7,minR:3},
+ {id:'flood',name:'Floodlight Mast',cost:15,job:'Light pool that slows Martians — earns its keep at night and in storms',order:8,minR:4},
+ {id:'battery',name:'Battery Bank',cost:20,job:'Stores solar power — keeps turrets firing when the sun fades or a storm hits',order:9,minR:6},
+ {id:'seismic',name:'Seismic Sensor',cost:20,job:'Feels burrowers coming — forces them to surface early, where your guns can reach them',order:10,minR:12},
+ {id:'aa',name:'Anti-Air Turret',cost:35,job:'The only gun that reaches Martian flyers — build it before the sky fills',order:11,minR:19}];
+function structAvail(idx,regionIdx){const d=STRUCTS[idx];return d&&regionIdx>=(d.minR||0);}
 /* ============================== CHAPTERS (v10) ==============================
    The approved 30-chapter plan (Sidney, Dec 22, 2026): region N IS
    chapter N, five acts of six. Titles/tags come straight from the plan.
@@ -439,12 +463,152 @@ const CHAPTER_FEATS=[
  'Elite Martians — faster, tougher, smarter','Hellas — the biggest battle yet',
  'The staging ground — build the polar base','THE FINALE — YOU TOOK OVER MARS'];
 const CHAPTERS=REGIONS.map((r,i)=>({ch:i+1,act:Math.floor(i/6),feat:CHAPTER_FEATS[i],
-  martians:i>=2,tank:i>=8,night:(i===4||i===11)}));
+  martians:i>=2,tank:i>=8,night:(i===4||i===11),
+  /* v11: plan systems by chapter — power grid Ch.7, dust storms Ch.8,
+     brutes Ch.9, water→food chain Ch.11; build goal varies per plan
+     §2 item 5 (Ch.1 teaches small, late chapters ask more). */
+  power:i>=6,storm:i>=7,brute:i>=8,chain:i>=10,
+  /* v11 pass 2: burrowers Ch.13, escort Ch.14, cannon tier-2 +
+     carriers Ch.16, weathering Ch.19, blackout Ch.21, war machines
+     Ch.22, sample runs Ch.23, elites Ch.27, staged finale Ch.30 */
+  burrow:i>=12,escort:i===13,heat:i===14,cannon2:i>=15,twoBase:i===16,weather:i>=18,flyers:i>=19,blackout:i===20,
+  warmach:i>=21,samples:i===22,elite:i>=26,finale:i===29,
+  goal:i<2?6+i:Math.min(10,8+Math.floor((i-2)/8))}));
 const MODES=[
- {id:'holdout',name:'Endless Holdout',built:false},
- {id:'weekly',name:'Weekly Challenge Region',built:false},
- {id:'hardmars',name:'Hard Mars (New Game+)',built:false},
- {id:'drops',name:'Monthly content drops',built:false}];
+ {id:'holdout',name:'Endless Holdout',built:true},
+ {id:'weekly',name:'Weekly Challenge Region',built:true},
+ {id:'hardmars',name:'Hard Mars (New Game+)',built:true},
+ {id:'drops',name:'Monthly content drops',built:true}];
+/* ============================== EXTRAS (v12) ==============================
+   The plan's four ongoing-value features, wired for real (Dec 23,
+   2026): mode select (the MODES overlay off the campaign map) →
+   start conditions → gameplay → completion/scoring → persistence
+   in the campaign save (the `extras` field — deliberately kept
+   when a new campaign wipes progress, like IAP ownership).
+   All four are SUBSCRIBER content behind the exact same gate:
+   launching one flies and lands through startFlight/startGround,
+   and Gate.onLanding runs there as always — nothing here touches,
+   weakens or bypasses the gate. */
+const MODE={active:null,region:-1,mods:[],key:null,hpMul:1,spdMul:1,matF:1,waveMul:1,raidAdd:0};
+const EXTRAS={holdoutBest:{},weeklyDone:{},monthlyDone:{},ngTaken:{},ngWon:false};
+/* deterministic seeds: the weekly challenge is THE SAME all week and
+   the monthly drop THE SAME all month, on every device, because both
+   derive purely from the calendar key — no server, no randomness. */
+function rngSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function isoWeekKey(d){d=d||new Date();const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);
+  const firstThu=new Date(Date.UTC(t.getUTCFullYear(),0,4));const fday=(firstThu.getUTCDay()+6)%7;firstThu.setUTCDate(firstThu.getUTCDate()-fday+3);
+  return t.getUTCFullYear()+'-W'+String(1+Math.round((t-firstThu)/(7*864e5))).padStart(2,'0');}
+function monthKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+/* The modifier pool — every entry is a REAL effect wired into the
+   chapter systems (effChapter flags) or the spawn/economy scaling
+   (setMode multipliers). Nothing here is cosmetic. */
+const MOD_POOL=[
+ {id:'storm',name:'DUST STORM SEASON',desc:'A storm sits on the region the whole run — solar is down, batteries carry the colony.'},
+ {id:'night',name:'LONG NIGHT',desc:'The run is fought at dusk — floodlights earn their keep.'},
+ {id:'power',name:'LIVE GRID',desc:'The power grid is live: solar fades, batteries matter, a dark grid silences turrets.'},
+ {id:'swarm',name:'THE SWARM',desc:'Waves come much bigger — but each Martian is weaker.'},
+ {id:'armor',name:'ARMORED HIDES',desc:'Martians take far more punishment.'},
+ {id:'speed',name:'FAST HUNTERS',desc:'Martians move a third faster.'},
+ {id:'horde',name:'DOUBLE PRESSURE',desc:'Bigger waves, and raids that come harder.'},
+ {id:'rich',name:'RICH VEINS',desc:'Double starting materials — build big.'},
+ {id:'scarce',name:'LEAN SUPPLY',desc:'Half starting materials. Every build counts.'},
+ {id:'brutes',name:'BRUTE COUNTRY',desc:'Martian brutes walk this region.'},
+ {id:'flyers',name:'WINGS OVERHEAD',desc:'Martian flyers hunt here — anti-air or sharp shooting.'},
+ {id:'blackout',name:'SENSORS DOWN',desc:'No sensors — the narrator calls the fight, like the blackout chapter.'}];
+function modName(id){const m=MOD_POOL.find(m=>m.id===id);return m?m.name:id;}
+function pickMods(rng,n){const pool=MOD_POOL.slice(),out=[];while(out.length<n&&pool.length)out.push(pool.splice(Math.floor(rng()*pool.length),1)[0].id);return out;}
+function weeklyChallenge(){const key=isoWeekKey(),rng=mulberry32(rngSeed('tom-weekly-'+key));return{key,region:Math.floor(rng()*30),mods:pickMods(rng,2)};}
+function monthlyDrop(){const key=monthKey(),rng=mulberry32(rngSeed('tom-monthly-'+key));return{key,region:Math.floor(rng()*30),mods:pickMods(rng,2)};}
+function setMode(active,region,mods,key){
+  MODE.active=active;MODE.region=region;MODE.mods=mods||[];MODE.key=key||null;
+  MODE.hpMul=1;MODE.spdMul=1;MODE.matF=1;MODE.waveMul=1;MODE.raidAdd=0;
+  if(active==='hardmars'){MODE.hpMul=1.5;MODE.spdMul=1.15;MODE.matF=.7;MODE.waveMul=1.25;MODE.raidAdd=1;}
+  if(active==='holdout'){MODE.matF=1.5;}
+  for(const id of MODE.mods){
+    if(id==='swarm'){MODE.waveMul*=1.6;MODE.hpMul*=.7;}
+    else if(id==='armor'){MODE.hpMul*=1.6;}
+    else if(id==='speed'){MODE.spdMul*=1.3;}
+    else if(id==='horde'){MODE.waveMul*=1.8;MODE.raidAdd+=1;}
+    else if(id==='rich'){MODE.matF*=2;}
+    else if(id==='scarce'){MODE.matF*=.5;}
+  }
+}
+function exitMode(){MODE.active=null;MODE.region=-1;MODE.mods=[];MODE.key=null;MODE.hpMul=1;MODE.spdMul=1;MODE.matF=1;MODE.waveMul=1;MODE.raidAdd=0;}
+/* Effective chapter flags for one run: the region's own chapter,
+   with the active mode's twists applied. Campaign (no mode) gets
+   the chapter exactly as written. Every mode run fights — even in
+   Ch. 1–2 country — because a challenge with no Martians is not one. */
+function effChapter(regionIdx){
+  const eff=Object.assign({},CHAPTERS[regionIdx]);
+  if(!MODE.active)return eff;
+  eff.martians=true;
+  for(const id of MODE.mods){
+    if(id==='storm')eff.storm=true;
+    else if(id==='night')eff.night=true;
+    else if(id==='power')eff.power=true;
+    else if(id==='brutes')eff.brute=true;
+    else if(id==='flyers')eff.flyers=true;
+    else if(id==='blackout')eff.blackout=true;
+  }
+  return eff;
+}
+function launchMode(active,region,mods,key){
+  setMode(active,region,mods,key);
+  hideOverlays();G.hull=100;
+  tapGo(()=>startFlight(region));
+}
+/* Holdout ends only one way — the colony falls. The score (full
+   waves held) is banked live at every wave clear, so this screen
+   only reports it; the run's retry is a fresh flight from the
+   modes overlay, campaign untouched. */
+function holdoutEnd(w){
+  const best=EXTRAS.holdoutBest[w.region]||0;
+  showEnd('🏯 HOLDOUT BROKEN — '+w.holdoutWave+' WAVE'+(w.holdoutWave===1?'':'S')+' HELD',
+    'The colony at '+REGIONS[w.region][1]+' fell after '+w.holdoutWave+' full wave'+(w.holdoutWave===1?'':'s')+'. Your best holdout here: '+best+' wave'+(best===1?'':'s')+'. The region is still yours — fly back in and hold it longer.',
+    ()=>{exitMode();showModes();});
+}
+/* ============================== MODE SELECT ==============================
+   The MODES overlay, reached from the campaign map. Each card shows
+   its real state (best scores, this week's region + twists, NG+
+   lock/progress, this month's drop) and launches through the same
+   flight/landing flow as the campaign. */
+function showModes(){
+  G.phase='modes';showControls(false);$('palette').style.display='none';hideOverlays();
+  const L=$('modesList');L.innerHTML='';
+  const card=(title,body)=>{const d=document.createElement('div');d.className='modeCard';d.innerHTML='<h3>'+title+'</h3>'+body;return d;};
+  const grid=cells=>{const g=document.createElement('div');g.className='mgrid';for(const c of cells)g.appendChild(c);return g;};
+  const cell=(html,cls,fn)=>{const d=document.createElement('div');d.className='reg'+(cls?' '+cls:'');d.innerHTML=html;if(fn)d.addEventListener('click',fn);return d;};
+  const goBtn=(label,fn)=>{const b=document.createElement('button');b.className='bigbtn mbtn';b.style.fontSize='15px';b.style.padding='10px 24px';b.textContent=label;b.addEventListener('click',fn);return b;};
+  /* --- ENDLESS HOLDOUT: any claimed region, endless waves --- */
+  const claimed=Object.keys(G.taken).map(Number).sort((a,b)=>a-b);
+  const hb=card('🌊 ENDLESS HOLDOUT','<p>Replay any region you hold against endless, ever-bigger waves. Score = full waves survived; your best is kept per region.</p>');
+  if(!claimed.length)hb.innerHTML+='<p style="opacity:.7">Claim a region in the campaign first — then hold it here.</p>';
+  else hb.appendChild(grid(claimed.map(i=>cell('CH '+(i+1)+' · '+REGIONS[i][1]+'<small>'+(EXTRAS.holdoutBest[i]?'BEST: '+EXTRAS.holdoutBest[i]+' WAVES':'NO RUN YET')+'</small>','taken',()=>launchMode('holdout',i,[],null)))));
+  L.appendChild(hb);
+  /* --- WEEKLY CHALLENGE: seeded by the ISO week --- */
+  const wc=weeklyChallenge(),wdone=EXTRAS.weeklyDone[wc.key];
+  const wk=card('📅 WEEKLY CHALLENGE — '+wc.key,'<p><b>'+REGIONS[wc.region][0]+' '+REGIONS[wc.region][1]+'</b> with '+wc.mods.map(modName).join(' + ')+'. Same region, same twists, all week. Claim it under the twists to complete the week.</p>'+(wdone?'<p>✓ COMPLETED THIS WEEK</p>':''));
+  wk.appendChild(goBtn(wdone?'↻ RUN IT AGAIN':'▶ ENTER THE CHALLENGE',()=>launchMode('weekly',wc.region,wc.mods,wc.key)));
+  L.appendChild(wk);
+  /* --- HARD MARS (NEW GAME+): separate progress, harder scaling --- */
+  const ngCount=Object.keys(EXTRAS.ngTaken).length;
+  const hm=card('🔴 HARD MARS — NEW GAME+','<p>Replay the campaign against tougher, faster Martians on leaner supply (Martian health ×1.5, speed ×1.15, materials ×0.7, waves ×1.25). Separate Hard Mars progress — your campaign is untouched.</p>');
+  if(!G.won&&!EXTRAS.ngWon)hm.innerHTML+='<p style="opacity:.7">🔒 Locked — finish the campaign (all 30 regions) to open Hard Mars.</p>';
+  else{
+    hm.innerHTML+='<p>'+ngCount+' of 30 Hard Mars regions held'+(EXTRAS.ngWon?' — 🏆 HARD MARS CONQUERED':'')+'</p>';
+    let nextNg=0;while(nextNg<30&&EXTRAS.ngTaken[nextNg])nextNg++;
+    hm.appendChild(grid(REGIONS.map((r,i)=>cell('CH '+(i+1)+' · '+r[1]+'<small>'+(EXTRAS.ngTaken[i]?'✓ HELD':(i===nextNg?'▶ NEXT':'LOCKED'))+'</small>',EXTRAS.ngTaken[i]?'taken':(i===nextNg?'next':''),i===nextNg?()=>launchMode('hardmars',i,[],null):null))));
+  }
+  L.appendChild(hm);
+  /* --- MONTHLY DROP: featured region + twists, keyed to the month --- */
+  const md=monthlyDrop(),mdone=EXTRAS.monthlyDone[md.key];
+  const mc=card('🎁 MONTHLY DROP — '+md.key,'<p>This month\'s featured region: <b>'+REGIONS[md.region][0]+' '+REGIONS[md.region][1]+'</b> with '+md.mods.map(modName).join(' + ')+'. Claim it under the twists before the month turns.</p>'+(mdone?'<p>✓ COMPLETED THIS MONTH</p>':''));
+  mc.appendChild(goBtn(mdone?'↻ RUN IT AGAIN':'▶ ENTER THE DROP',()=>launchMode('drops',md.region,md.mods,md.key)));
+  L.appendChild(mc);
+  $('modesOvl').style.display='flex';
+}
 /* v8.6: each row carries a 5th field — the App Store product slug.
    Full product ID = 'com.sidneywhite.takeovermars.' + slug (see IAP). */
 const SHOP=[
@@ -1670,12 +1834,87 @@ function buildStructure(id){
     const pumpPipe=cyl(.07,.07,1.9,pipeMat,.35,.45,1.25,8);pumpPipe.rotation.z=Math.PI/2;g.add(pumpPipe);
     const bc=sph(.08,new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x1a5a77}),-1.3,3.15,-.6,8,8);g.add(bc);
     g.userData.beacon=bc;
+  }else if(id==='battery'){
+    /* v11 BATTERY BANK — a row of power cells in an armored rack;
+       the charge LEDs on the front read the colony's stored power
+       (v11SystemsTick drives their emissive from the grid charge). */
+    const rack=box(3.2,.18,1.5,MAT.darkMetal,0,.12,0);g.add(rack);
+    const cellM=new THREE.MeshStandardMaterial({color:0x39424e,roughness:.4,metalness:.6});
+    const leds=[];
+    for(let i=0;i<4;i++){
+      g.add(box(.62,1.25,.9,cellM,-1.17+i*.78,.82,0));
+      g.add(box(.66,.1,.94,MAT.orange,-1.17+i*.78,1.5,0));
+      const led=box(.4,.09,.03,new THREE.MeshStandardMaterial({color:0x66ff99,emissive:0x22cc55}),-1.17+i*.78,1.05,.47);
+      g.add(led);leds.push(led);
+    }
+    const bus=box(3.3,.09,.09,MAT.darkMetal,0,1.62,-.3);g.add(bus);
+    const cab=cyl(.05,.05,1.7,MAT.darkMetal,1.8,.09,.4,6);cab.rotation.z=Math.PI/2;g.add(cab);
+    const bc2=sph(.08,new THREE.MeshStandardMaterial({color:0x66ff99,emissive:0x22cc55}),0,1.78,-.3,8,8);g.add(bc2);
+    g.userData.beacon=bc2;g.userData.leds=leds;
+  }else if(id==='wall'){
+    /* v11 BARRICADE WALL — a low armored slab with hazard striping
+       and buttress feet. Cheap, tough, replaceable: it exists to be
+       chewed on so the real buildings don't have to be. */
+    const slabM=new THREE.MeshStandardMaterial({color:0x707a88,roughness:.45,metalness:.6});
+    const slab=box(3.4,1.5,.42,slabM,0,.85,0);g.add(slab);
+    const cap2=box(3.5,.16,.55,MAT.darkMetal,0,1.66,0);g.add(cap2);
+    for(const sx of[-1.2,0,1.2]){
+      const rib=box(.18,1.3,.1,MAT.darkMetal,sx,.85,.24);g.add(rib);
+      const foot=box(.5,.22,1.1,MAT.darkMetal,sx,.11,-.35);g.add(foot);}
+    for(let i=0;i<5;i++){const hz=box(.5,.2,.03,i%2?MAT.darkMetal:new THREE.MeshStandardMaterial({color:0xe8c51c,roughness:.6}),-1.3+i*.65,.32,.23);g.add(hz);}
+    g.add(cyl(.04,.09,.5,MAT.darkMetal,-1.5,1.95,0,6));
+    g.add(cyl(.04,.09,.5,MAT.darkMetal,1.5,1.95,0,6));
+  }else if(id==='flood'){
+    /* v11 FLOODLIGHT MAST — a tall mast with a twin lamp head and a
+       visible pool of light on the regolith. Martians inside the
+       pool move slower (martian loop reads w.floods). */
+    const post=cyl(.07,.1,3.6,MAT.darkMetal,0,1.8,0,10);g.add(post);
+    for(const sx of[-1,1]){const leg=cyl(.05,.05,1.3,MAT.darkMetal,sx*.45,.3,0,6);leg.rotation.z=sx*.7;g.add(leg);}
+    const headG=new THREE.Group();headG.position.y=3.62;g.add(headG);
+    headG.add(box(.95,.3,.18,MAT.darkMetal,0,0,0));
+    const lampM=new THREE.MeshStandardMaterial({color:0xfff2cc,emissive:0xffe9a8});
+    for(const sx of[-.26,.26]){const lamp=box(.36,.2,.05,lampM,sx,0,.11);headG.add(lamp);}
+    const pool=new THREE.Mesh(new THREE.CircleGeometry(6.5,24),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.13,depthWrite:false}));
+    pool.rotation.x=-Math.PI/2;pool.position.y=.06;g.add(pool);
+    const glow=glowSprite(0xffe9a8,4.5);glow.position.y=3.6;glow.material.opacity=.35;g.add(glow);
+    g.userData.head=headG;g.userData.lamp=lampM;g.userData.pool=pool;
+    const bc3=sph(.07,new THREE.MeshStandardMaterial({color:0xfff2cc,emissive:0xccbbaa}),0,3.95,0,8,8);g.add(bc3);
+    g.userData.beacon=bc3;
+  }else if(id==='seismic'){
+    /* v11 SEISMIC SENSOR — a ground-spike array with a listening
+       dish; its pulse ring is the visible "ear" of the colony. */
+    const post=cyl(.06,.09,2.4,MAT.darkMetal,0,1.2,0,8);g.add(post);
+    const dish=new THREE.Mesh(new THREE.SphereGeometry(.55,14,8,0,TAU,0,Math.PI/2.6),MAT.white);
+    dish.position.set(0,2.5,0);dish.rotation.x=Math.PI;dish.castShadow=true;g.add(dish);
+    for(let i=0;i<3;i++){const a=i/3*TAU+.5;
+      const spike=cyl(.03,.06,.8,MAT.darkMetal,Math.cos(a)*1.1,.4,Math.sin(a)*1.1,6);spike.rotation.z=Math.cos(a)*.4;spike.rotation.x=-Math.sin(a)*.4;g.add(spike);}
+    const ringM=new THREE.Mesh(new THREE.TorusGeometry(1.15,.03,8,32),new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x1a5a77}));
+    ringM.rotation.x=Math.PI/2;ringM.position.y=.12;g.add(ringM);
+    g.userData.led=ringM;
+    const bc4=sph(.07,new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x1a5a77}),0,2.85,0,8,8);g.add(bc4);
+    g.userData.beacon=bc4;
+  }else if(id==='aa'){
+    /* v11 ANTI-AIR TURRET — a taller pedestal, sky-raked twin
+       barrels and a tracking dish. Its head slews in the AA loop. */
+    const base=cyl(.95,1.2,.55,MAT.darkMetal,0,.28,0,8);g.add(base);
+    const ped=cyl(.36,.5,1.1,MAT.darkMetal,0,1.05,0,12);g.add(ped);
+    const headG=new THREE.Group();headG.position.y=1.85;g.add(headG);
+    headG.add(box(.85,.5,1.0,new THREE.MeshStandardMaterial({color:0x707a88,roughness:.35,metalness:.7}),0,0,0));
+    for(const bx of[-.2,.2]){
+      const house=box(.24,.24,.7,MAT.darkMetal,bx,.28,.3);house.rotation.x=-.5;headG.add(house);
+      const barrel=cyl(.06,.08,1.8,MAT.darkMetal,bx,.62,.75,10);barrel.rotation.x=Math.PI/2-.6;headG.add(barrel);}
+    const sensor=sph(.15,new THREE.MeshStandardMaterial({color:0xff7040,emissive:0xcc3010}),0,.42,-.2,12,10);headG.add(sensor);
+    const dish=new THREE.Mesh(new THREE.SphereGeometry(.4,14,8,0,TAU,0,Math.PI/2.6),MAT.white);
+    dish.position.set(-.5,.3,-.25);dish.rotation.x=-1.6;dish.castShadow=true;headG.add(dish);
+    g.userData.head=headG;g.userData.dish=dish;
+    const bc5=sph(.07,new THREE.MeshStandardMaterial({color:0xff7040,emissive:0xcc3010}),0,2.3,0,8,8);g.add(bc5);
+    g.userData.beacon=bc5;
   }
   /* v9.2 REALISM: regolith drift — wind-blown dust banks up against
      every foundation on Mars. A soft dark drift ring + two low dust
      mounds ground each building into the terrain; without them even
      detailed structures float on the surface like toys. */
-  const SKIRT_R={pad:5.6,dome:3.6,solar:3.2,green:2.9,depot:3.4,water:3.4,turret:1.9};
+  const SKIRT_R={pad:5.6,dome:3.6,solar:3.2,green:2.9,depot:3.4,water:3.4,turret:1.9,wall:2.2,flood:1.6,battery:3.0,seismic:1.8,aa:1.9};
   const skR=SKIRT_R[id]||3;
   const drift=new THREE.Mesh(new THREE.CircleGeometry(skR,26),new THREE.MeshBasicMaterial({color:0x7e3f22,transparent:true,opacity:.38,depthWrite:false}));
   drift.rotation.x=-Math.PI/2;drift.position.y=.03;g.add(drift);
@@ -2223,7 +2462,11 @@ const store=(()=>{
 function saveGame(){
   const data={taken:G.taken,region:G.region,hull:G.hull,settlement:G.settlement||null,
     narr:Narr.on,muted:muted,seenHow:!!G.seenHow,won:!!G.won,v:8,
-    gateFree:(window.Gate?window.Gate.free:0)};
+    gateFree:(window.Gate?window.Gate.free:0),
+    /* v12: the extras' progress (holdout bests, weekly/monthly
+       completions, the separate Hard Mars campaign) rides the same
+       save — and, like IAP ownership, is NOT wiped by a new game */
+    extras:EXTRAS};
   SAVE=data;store.set(SAVE_KEY,JSON.stringify(data));
 }
 function loadSave(){
@@ -2928,6 +3171,11 @@ function startGround(regionIdx){
   const CH=CHAPTERS[regionIdx];
   toast('CHAPTER '+CH.ch+' — '+REGIONS[regionIdx][1].toUpperCase()+' · '+ACTS[CH.act].n+': '+ACTS[CH.act].name,2600);
   Gate.onLanding();
+  /* v12: a mode run announces itself on landing — mode name + twists */
+  if(MODE.active){
+    const mn={holdout:'ENDLESS HOLDOUT',weekly:'WEEKLY CHALLENGE',hardmars:'HARD MARS',drops:'MONTHLY DROP'}[MODE.active];
+    setTimeout(()=>{if(G.phase==='ground')toast('⭐ '+mn+(MODE.mods.length?' — '+MODE.mods.map(modName).join(' + '):''),3000);},1500);
+  }
   phaseIntro('ground');
   setTimeout(()=>{if(G.phase==='ground')say('Chapter '+CH.ch+'. '+CH.feat+'.','story');},4200);
   /* landing dust ring around the pad */
@@ -2957,12 +3205,16 @@ function startGround(regionIdx){
 }
 function buildGround(regionIdx){
   const type=REGIONS[regionIdx][2],seed=regionIdx*13.73+3.1;
+  /* v12: every chapter-flag read in the ground game goes through
+     this run's EFFECTIVE chapter (the region's chapter + the active
+     mode's twists). Campaign play gets the chapter as written. */
+  const EFF=effChapter(regionIdx);
   const scene=new THREE.Scene();
   const sun=marsSky(scene);
   /* v10: night chapters (plan Ch. 5 / Ch. 12) run at dusk — low sun,
      darker, tighter fog. Lighting flag only; floodlight gameplay is a
      later content pass (audit §3). */
-  if(CHAPTERS[regionIdx].night){sun.intensity=1.15;scene.fog.color.setHex(0x8a6248);scene.fog.near=38;scene.fog.far=210;}
+  if(EFF.night){sun.intensity=1.15;scene.fog.color.setHex(0x8a6248);scene.fog.near=38;scene.fog.far=210;}
   makeFxLights(scene);
   scene.add(buildTerrain(type,seed));
   const H=(x,z)=>terrainHeight(x,z,seed);
@@ -3016,6 +3268,14 @@ function buildGround(regionIdx){
   const bolts=new BoltSys(scene),bursts=new BurstSys(scene);bursts.grav=3.5;
   const smoke=new SmokeSys(scene,false),trail=new SmokeSys(scene,true);
   const padS={id:'pad',g:pad,hp:200,max:200,pos:new THREE.Vector3(0,H(0,9),9)};
+  /* v11 TWO-BASE chapter (Ch.17): a second landing pad stands across
+     the region — Martians hunt it like the main pad, and losing
+     either pad loses the region */
+  let pad2S=null;
+  if(EFF.twoBase){
+    const pad2=buildStructure('pad');pad2.position.set(-36,H(-36,-28),-28);scene.add(pad2);
+    pad2S={id:'pad2',g:pad2,hp:200,max:200,pos:new THREE.Vector3(-36,H(-36,-28),-28)};
+  }
   const rover=buildRover();rover.position.set(11,H(11,14),14);rover.rotation.y=-.5;scene.add(rover);
   /* v9 (feature 5): the vehicles park by the pad, DRIVABLE — the ambient
      rover patrol is gone; they wait by the landing site until the
@@ -3025,7 +3285,7 @@ function buildGround(regionIdx){
   const vehicles=[
     {kind:'rover',g:rover,pos:rover.position,vel:new THREE.Vector3(),heading:-.5,hp:90,max:90,speedMax:8.5}];
   let tank=null;
-  if(CHAPTERS[regionIdx].tank){
+  if(EFF.tank){
     tank=buildTank();tank.position.set(-16,H(-16,10),10);tank.rotation.y=.5;scene.add(tank);
     vehicles.push({kind:'tank',g:tank,pos:tank.position,vel:new THREE.Vector3(),heading:.5,hp:240,max:240,speedMax:5.6});
   }
@@ -3042,21 +3302,30 @@ function buildGround(regionIdx){
   scene.add(sph(.08,new THREE.MeshStandardMaterial({color:0xff4040,emissive:0xcc1010}),7.5,H(7.5,4)+6.65,4,8,8));
   buildPaletteUI(0);
   return{scene,sun,seed,type,H,pad,padS,ship,crew,leader,ring,tag,tagCv,tg,tagTex,dust,devil,sheets,rings,puffs,bolts,bursts,smoke,trail,embers,
-    structs:[padS],idleT:0,docWork:null,ceremony:null,waveSkyT:0,rivalLander:null,hullSaid:false,
-    materials:80,selStruct:0,built:0,goal:8,camYaw:Math.PI,fireT:0,turretT:0,ready:false,waveDone:!CHAPTERS[regionIdx].martians,rover,tank,vehicles,
+    structs:pad2S?[padS,pad2S]:[padS],idleT:0,docWork:null,ceremony:null,waveSkyT:0,rivalLander:null,hullSaid:false,
+    materials:Math.round(80*MODE.matF),selStruct:0,built:0,goal:EFF.goal,camYaw:Math.PI,fireT:0,turretT:0,ready:false,waveDone:!EFF.martians,rover,tank,vehicles,
     /* v9 state: survival, vehicles, interiors, ground raids, melee */
-    surv:{o2:100,h2o:100,warnO2:false,warnH2O:false},vehicle:null,inside:null,interiors:{},
+    surv:{o2:100,h2o:100,food:80,warnO2:false,warnH2O:false,warnFood:false},vehicle:null,inside:null,interiors:{},
+    /* v11 systems state: power grid (Ch.7+), dust storms (Ch.8+),
+       water→food chain (Ch.11+). Inert in earlier chapters. */
+    power:{charge:60,cap:100,out:0,load:0,dark:false,warned:false},
+    storm:{active:false,t:0,next:MODE.mods.indexOf('storm')>=0?2:40+Math.random()*25},
+    chain:{tank:50},floods:[],aaT:0,escort:null,sampleSites:null,samplesGot:0,
     /* v9.2 hands-on: carried pack + what's in his hand */
     inv:{food:0,water:0,o2:0,kit:0,supp:0},holding:null,
     raidT:26,meleeHits:0,meleeT:0,vehFireT:0,suppT:0,
     landerT:20+Math.random()*14,lander:null,martians:[],waveState:'build',
-    waveSpawned:false,over:false,time:0,puffI:0,lastPhase:0,region:regionIdx};
+    waveSpawned:false,over:false,time:0,puffI:0,lastPhase:0,region:regionIdx,
+    /* v12: this run's mode context — stashed on the world so end
+       screens and retries stay in-mode even after MODE moves on */
+    mode:MODE.active,eff:EFF,hpMul:MODE.hpMul,spdMul:MODE.spdMul,waveMul:MODE.waveMul,raidAdd:MODE.raidAdd,
+    holdoutWave:0,holdoutT:0,stormPerm:MODE.mods.indexOf('storm')>=0};
 }
 function recommendedStruct(){
   if(!W)return 0;
   const have=new Set(W.structs.map(s=>s.id));
   const sorted=STRUCTS.map((s,i)=>[s.order,i]).sort((a,b)=>a[0]-b[0]);
-  for(const pair of sorted)if(!have.has(STRUCTS[pair[1]].id))return pair[1];
+  for(const pair of sorted)if(!have.has(STRUCTS[pair[1]].id)&&structAvail(pair[1],W.region))return pair[1];
   return -1;
 }
 /* v8.4: the staged construction, extracted VERBATIM from the ACTION
@@ -3119,7 +3388,8 @@ function constructStructure(w,def,px,pz){
     link.add(sph(.07,new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x1a5a77}),qx,qy+2.3,qz,8,8));
   }
   w.scene.add(link);
-  w.structs.push({id:def.id,g,gy,hp:100,max:100,pos:new THREE.Vector3(px,gy,pz),born:0,scaffold,emis,def,link});
+  const shp=def.id==='wall'?220:100; /* v11: barricades are built to be chewed on */
+  w.structs.push({id:def.id,g,gy,hp:shp,max:shp,pos:new THREE.Vector3(px,gy,pz),born:0,scaffold,emis,def,link});
   w.built++;w.bursts.spawn(new THREE.Vector3(px,gy+1,pz),0xd9a068,14,3,1.5);
   beep(520,.09,'square',.05);toast('🏗 BUILDING — '+def.name.toUpperCase());
   buildPaletteUI();
@@ -3129,6 +3399,7 @@ function buildPaletteUI(sel){
   const pal=$('palette');pal.innerHTML='';
   const rec=W?recommendedStruct():0;
   STRUCTS.forEach((s,i)=>{
+    if(!structAvail(i,W?W.region:(G.region||0)))return; /* v11: chapter-locked structures stay off the palette until their chapter */
     const d=document.createElement('div');d.className='chip'+(i===cur?' sel':'');
     d.innerHTML=s.name+(i===rec?' <span class="rec">★ NEXT</span>':'')+'<small>'+s.cost+' mats</small><span class="job">'+s.job+'</span>';
     d.addEventListener('pointerdown',e=>{e.preventDefault();if(W){W.selStruct=i;W.chipT=G.time;buildPaletteUI();}beep(660,.05,'square',.03);});
@@ -3162,7 +3433,8 @@ function groundHeightAt(x,z){return W.H(x,z);}
 /* THE damage path for Martians — player fire, turrets and tests all
    kill through here; the update loop does the death FX + removal. */
 function damageMartian(mt,dmg){
-  if(!mt||mt.dead)return;
+  if(!mt||mt.dead||mt.burrowed)return; /* v11: you cannot shoot what is underground */
+  if(mt.kind==='warmach'){const d=(dmg===undefined?1:dmg);dmg=d>=3?d:d*.34;} /* v11: war-machine armor shrugs off light fire — the tank cannon is the answer */
   mt.hp-=(dmg===undefined?1:dmg);
   if(mt.hp<=0)mt.dead=true;
 }
@@ -3208,8 +3480,35 @@ function spawnMartians(w,n,dist){
     m.position.set(Math.cos(a)*dist,0,Math.sin(a)*dist);
     m.position.y=groundHeightAt(m.position.x,m.position.z);
     w.scene.add(m);
-    w.martians.push({m,hp:3+Math.floor(w.region/3),pos:m.position,vel:new THREE.Vector3(),heading:0,speed:0,atkT:0,dead:false,
-      speedMax:Math.min(3.2,2.1+w.region*.045)});
+    /* v11: BRUTES from Ch. 9 (plan) — bigger, 4x the health, slower,
+       and they tear structures down more than twice as fast.
+       ELITES from Ch. 27 — faster, tougher, and they hunt the CREW
+       first (targeting weights live in the martian loop).
+       BURROWERS from Ch. 13 — they travel underground and surface
+       close to the colony; a Seismic Sensor forces them up early. */
+    const roll=Math.random();
+    const brute=w.eff.brute&&roll<.22;
+    const elite=!brute&&w.eff.elite&&roll>=.22&&roll<.42;
+    const burrow=!brute&&!elite&&w.eff.burrow&&roll>=.42&&roll<.62;
+    const flyer=!brute&&!elite&&!burrow&&w.eff.flyers&&roll>=.62&&roll<.8;
+    const warmach=!brute&&!elite&&!burrow&&!flyer&&w.eff.warmach&&roll>=.8&&roll<.9;
+    if(brute)m.scale.setScalar(1.55);
+    if(elite)m.scale.setScalar(1.12);
+    if(burrow)m.visible=false; /* underground until it surfaces */
+    let wings=null;
+    if(flyer){ /* v11 FLYER: translucent wings — it fights from the air */
+      const wingM=new THREE.MeshBasicMaterial({color:0xaaff70,transparent:true,opacity:.35,side:THREE.DoubleSide});
+      wings=[];
+      for(const sx of[-1,1]){const wg=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.75),wingM);
+        wg.position.set(sx*.85,1.65,-.1);wg.rotation.z=sx*.45;m.add(wg);wings.push(wg);}
+    }
+    if(warmach){ /* v11 WAR MACHINE: armor skirts on a 2x frame */
+      m.scale.setScalar(2.05);
+      for(const sx of[-1,1])m.add(box(.3,1.5,1.9,MAT.darkMetal,sx*.75,.9,0));
+    }
+    w.martians.push({m,kind:brute?'brute':(elite?'elite':(burrow?'burrow':(flyer?'flyer':(warmach?'warmach':'')))),hp:Math.round((((3+Math.floor(w.region/3))*(brute?4:(elite?2.5:(warmach?10:1))))+(w.mode==='holdout'?Math.floor((w.holdoutWave||0)*.75):0))*(w.hpMul||1)),pos:m.position,vel:new THREE.Vector3(),heading:0,speed:0,atkT:0,dead:false,
+      burrowed:burrow,surfT:0,fly:flyer,wings,
+      speedMax:(Math.min(3.2,2.1+w.region*.045)*(brute?.68:(elite?1.28:(burrow?1.1:(warmach?.5:1))))*(w.spdMul||1))});
   }
 }
 /* --- enterable buildings (feature 3) --- */
@@ -3614,7 +3913,7 @@ function v92Prompt(w){
    footprints. pushOutStruct resolves a position out of every
    standing structure; actors approaching a DOOR get a shallower
    stop so the door ACTION trigger (2.3u) stays reachable. */
-const STRUCT_R={pad:4.6,solar:3.2,dome:4.3,turret:1.5,green:3.3,depot:3.1,water:2.9};
+const STRUCT_R={pad:4.6,pad2:4.6,solar:3.2,dome:4.3,turret:1.5,green:3.3,depot:3.1,water:2.9,wall:1.7,flood:1.3,battery:2.6,seismic:1.5,aa:1.5};
 /* v9.3 DOOR APRON: within DOOR_R93 of a live door point, ONLY that
    door's own building may push the actor — in v9.2 a neighbour's
    collision circle (above all the Landing Pad's 5.15u) could overlap
@@ -3779,12 +4078,12 @@ function v9VehicleFire(w,dt){
     if(tank){ /* the turret slews the whole hull onto the target */
       const want=Math.atan2(target.pos.x-v.pos.x,target.pos.z-v.pos.z);
       v.heading=angLerp(v.heading,want,1-Math.exp(-10*dt));v.g.rotation.y=v.heading;w.leader.heading=v.heading;}
-    const aimY=target.kind==='martian'?1.1:1.6;
+    const aimY=(target.ref&&target.ref.fly)?6.2:(target.kind==='martian'?1.1:1.6);
     const dir=target.pos.clone().add(new THREE.Vector3(0,aimY,0)).sub(from).normalize();
     w.bolts.fire(from,dir,tank?55:42,tank?0xffa050:0x7ae0ff,false,1);
     beep(tank?300:920,tank?.12:.04,tank?'sawtooth':'square',tank?.06:.028);
     if(tank){shake(.16);fxLight(w.scene,from,0xffa050,16,12);}
-    w.pendingHit={target:{pos:target.pos,kind:target.kind,ref:target.ref,dmg:tank?3:1},timer:.09};
+    w.pendingHit={target:{pos:target.pos,kind:target.kind,ref:target.ref,dmg:tank?(w.eff.cannon2?5:3):1},timer:.09}; /* v11: cannon tier-2 from Ch.16 hits for 5 */
     G.shots++;
   }else if(tank){ /* the cannon answers FIRE even with nothing locked */
     const dir=fwd.clone();dir.y=.02;dir.normalize();
@@ -3800,6 +4099,145 @@ function v9VehicleFire(w,dt){
   }
 }
 /* --- survival (feature 4) --- */
+/* ================= v11 SYSTEMS (content pass 1, Dec 23, 2026) =================
+   Power grid (Ch.7+): solar output breathes with the sun and dies in
+   a storm; Battery Banks raise capacity; turrets, domes and the rest
+   draw load. Charge at zero = the grid is DARK and turrets stop.
+   Dust storms (Ch.8+): timed events — fog closes in, the sun dies,
+   solar output ~0; the colony rides on whatever its batteries hold.
+   Water→food chain (Ch.11+): extractors fill the tank, the
+   greenhouse turns water into food, and food is crew stamina — an
+   empty food meter slows everyone, then starts costing health. */
+function stamF(w){return (w.eff.chain&&w.surv.food<25)?.72:1;}
+function v11SystemsTick(w,dt){
+  const CH=w.eff,L=w.leader;
+  w.floods=w.structs.filter(s=>s.id==='flood'&&s.born>=1);
+  /* --- dust storm --- */
+  const st=w.storm;
+  if(CH.storm){
+    if(!st.active){st.next-=dt;
+      if(st.next<=0){st.active=true;st.t=w.stormPerm?99999:16+Math.random()*10; /* v12: a storm-MOD run's storm never breaks */
+        toast('🌪 DUST STORM — SOLAR IS DOWN. RIDE THE BATTERIES.',2800);
+        say('Dust storm, Commander! The sky is gone and solar power is down. Whatever your batteries hold is what you have got.','warn');}
+    }else{if(!w.stormPerm)st.t-=dt;
+      if(Math.random()<dt*5)w.bursts.spawn(L.pos.clone().add(new THREE.Vector3((Math.random()-.5)*10,1.2,(Math.random()-.5)*10)),0xd9a068,3,2.5,1);
+      if(!w.stormPerm&&st.t<=0){st.active=false;st.next=45+Math.random()*30;
+        toast('☀ STORM BREAKING — THE SUN IS BACK',2200);
+        say('The storm is breaking. Solar power is coming back online.','info');}
+    }
+  }
+  if(st.active){
+    w.scene.fog.color.setHex(0x9a6a42);w.scene.fog.near=16;w.scene.fog.far=120;
+    if(w.waveSkyT<=0)w.sun.intensity=1.15;
+    w.stormWas=true;
+  }else if(w.stormWas){
+    w.stormWas=false;
+    if(CH.night){w.scene.fog.color.setHex(0x8a6248);w.scene.fog.near=38;w.scene.fog.far=210;w.sun.intensity=1.15;}
+    else{w.scene.fog.color.setHex(0xdfa06b);w.scene.fog.near=55;w.scene.fog.far=300;w.sun.intensity=2.7;}
+  }
+  /* --- power grid --- */
+  if(CH.power){
+    const P=w.power,n=id=>w.structs.filter(s=>s.id===id&&s.born>=1).length;
+    const dayF=CH.night?.32:(0.78+0.22*Math.sin(w.time*0.045));
+    P.out=n('solar')*1.0*dayF*(st.active?0.04:1);
+    P.load=0.22+n('turret')*0.5+n('dome')*0.28+n('green')*0.22+n('water')*0.26+n('flood')*0.16;
+    P.cap=100+n('battery')*110;
+    P.charge=clamp(P.charge+(P.out-P.load)*dt*2.6,0,P.cap);
+    const wasDark=P.dark;P.dark=P.charge<=0.5;
+    if(P.dark&&!wasDark){toast('🔋 GRID DARK — TURRETS ARE DOWN. BUILD SOLAR OR BATTERIES.',2800);
+      say('The grid is dark, Commander. Your turrets have no power. Build solar — or batteries to ride the dark.','warn');}
+    if(!P.dark&&wasDark)say('Power is back. Turrets are live again.','info');
+    for(const s of w.structs){
+      if(s.id==='battery'&&s.g.userData.leds){const f=P.charge/P.cap;
+        s.g.userData.leds.forEach((led,i)=>{led.material.emissiveIntensity=(f*4>i)?1.6:.12;});}
+      if(s.id==='flood'&&s.g.userData.pool)s.g.userData.pool.material.opacity=P.dark?.03:.13;
+    }
+  }
+  /* --- weathering (Ch.19+): Mars eats buildings slowly --- */
+  if(CH.weather){
+    for(const s of w.structs){
+      if(s.id==='pad'||s.born<1)continue;
+      s.hp=Math.max(10,s.hp-dt*0.22);
+      if(s.hp<s.max*.5&&!s.wWarned){s.wWarned=true;toast('🛠 '+s.def.name.toUpperCase()+' IS WEATHERING — DOC WILL PATCH IT');say('The '+s.def.name+' is weathering, Commander. Keep SARGE rested near the colony and DOC will make his repair rounds.','info');}
+      if(s.hp>s.max*.7)s.wWarned=false;
+    }
+  }
+  /* --- heat zones (Ch.15): midday peaks cook anyone in the open --- */
+  if(CH.heat){
+    if(w.heatT===undefined){w.heatT=30;w.heatHot=false;}
+    w.heatT-=dt;
+    if(w.heatT<=0){w.heatHot=!w.heatHot;w.heatT=w.heatHot?35:45;
+      if(w.heatHot)say('The midday heat is peaking, Commander. Stay near your buildings — open ground will cook you.','warn');
+      else say('The heat breaks. Open ground is safe again — for now.','info');}
+    if(w.heatHot&&!w.vehicle&&!w.inside&&!w.over){
+      const shaded=w.structs.some(s=>s.born>=1&&Math.hypot(L.pos.x-s.pos.x,L.pos.z-s.pos.z)<7);
+      if(!shaded){L.hp-=dt*0.9;
+        if(L.hp<30&&!w.heatWarned){w.heatWarned=true;say('The heat is cooking you, Commander! Get to the shade of a building!','warn');}
+        if(L.hp<=0&&!w.over){w.over=true;showEnd(L.name+' IS DOWN','The heat took you. The crew drags you back — next time, respect the midday sun.',()=>startGround(w.region));}}
+    }
+    if(L.hp>40)w.heatWarned=false;
+  }
+  /* --- blackout (Ch.21): sensors dead — the narrator calls the fight --- */
+  if(CH.blackout){
+    w.blkT=(w.blkT||14)-dt;
+    if(w.blkT<=0){w.blkT=16;
+      if(w.martians.length){let best=null,bd=1e9;for(const mt of w.martians){const d=L.pos.distanceTo(mt.pos);if(d<bd){bd=d;best=mt;}}
+        const dirs=['north','north-east','east','south-east','south','south-west','west','north-west'];
+        const di=((Math.round(Math.atan2(best.pos.x-L.pos.x,best.pos.z-L.pos.z)/(Math.PI/4))%8)+8)%8;
+        say('Sensors are dark, Commander. '+w.martians.length+' hostiles — nearest is '+Math.round(bd)+' meters to the '+dirs[di]+'. Fight by my voice.','warn');
+      }else say('Sensors dark, but my ears say the ground is quiet. Build while you can.','info');}
+  }
+  /* --- escort (Ch.14): a supply convoy crosses open ground --- */
+  if(CH.escort){
+    if(!w.escort)w.escort={state:'wait',t:18};
+    const E=w.escort;
+    if(E.state==='wait'){E.t-=dt;
+      if(E.t<=0){E.state='run';const em=buildRover();const ex=-52,ez=-24;
+        em.position.set(ex,w.H(ex,ez),ez);w.scene.add(em);
+        E.m=em;E.pos=em.position;E.hp=60;E.max=60;E.name='CONVOY';E.down=false;E.isEscort=true;
+        toast('🚚 SUPPLY CONVOY INBOUND — KEEP IT ALIVE TO THE PAD',2600);
+        say('A supply convoy is crossing open ground to reach the pad, Commander. The Martians will go for it — keep it alive.','warn');}
+    }else if(E.state==='run'){
+      const dx=0-E.pos.x,dz=9-E.pos.z,d=Math.hypot(dx,dz);
+      if(d<6){E.state='done';w.materials=Math.min(400,w.materials+40);w.scene.remove(E.m);
+        toast('🚚 CONVOY DELIVERED — +40 MATERIALS');say('The convoy made it. Forty materials delivered. Well guarded, Commander.','story');}
+      else{E.pos.x+=dx/d*2.1*dt;E.pos.z+=dz/d*2.1*dt;E.pos.y=w.H(E.pos.x,E.pos.z);E.m.rotation.y=Math.atan2(dx,dz);}
+    }
+  }
+  /* --- science samples (Ch.23): run them down between waves --- */
+  if(CH.samples){
+    if(!w.sampleSites){w.sampleSites=[];
+      for(let i=0;i<3;i++){const a=Math.random()*TAU,rr=24+Math.random()*18,sx=Math.cos(a)*rr,sz=Math.sin(a)*rr;
+        const cg=new THREE.Group();
+        cg.add(sph(.5,new THREE.MeshStandardMaterial({color:0x7ae0ff,emissive:0x1a5a77}),0,.6,0,10,8));
+        const gl=glowSprite(0x7ae0ff,3);gl.position.y=.8;cg.add(gl);
+        cg.position.set(sx,w.H(sx,sz),sz);w.scene.add(cg);
+        w.sampleSites.push({g:cg,pos:cg.position,got:false});}
+      say('Science detail, Commander: three Martian samples are marked out there. Run them down and bring them home — the tank is fastest.','info');}
+    for(const ss of w.sampleSites){
+      if(ss.got)continue;
+      if(Math.hypot(L.pos.x-ss.pos.x,L.pos.z-ss.pos.z)<3){ss.got=true;w.scene.remove(ss.g);w.samplesGot++;
+        w.materials=Math.min(400,w.materials+15);
+        toast('🔬 SAMPLE '+w.samplesGot+' / 3 COLLECTED — +15 MATERIALS');
+        say(w.samplesGot>=3?'All three samples home. The lab sends its thanks — and the data is priceless.':'Sample collected. '+(3-w.samplesGot)+' to go.','info');}
+    }
+  }
+  /* --- water → food chain --- */
+  if(CH.chain){
+    const sv=w.surv,n=id=>w.structs.filter(s=>s.id===id&&s.born>=1).length;
+    w.chain.tank=clamp(w.chain.tank+n('water')*dt*1.1,0,100);
+    if(n('green')>0&&w.chain.tank>0.5){w.chain.tank=Math.max(0,w.chain.tank-dt*0.55);sv.food=clamp(sv.food+dt*0.85,0,100);}
+    sv.food=clamp(sv.food-dt*0.30,0,100); /* the crew eats, always */
+    if(sv.food<30&&!sv.warnFood){sv.warnFood=true;toast('⚠ FOOD LOW — WATER + GREENHOUSE KEEP THE CREW FED',2600);say('Food is running low, Commander. Water feeds the greenhouse, and the greenhouse feeds the crew.','warn');}
+    if(sv.food>42)sv.warnFood=false;
+    if(sv.food<=0&&!w.over&&!w.vehicle&&!w.inside){
+      L.hp-=1.6*dt;
+      w.foodFlashT=(w.foodFlashT||0)-dt;
+      if(w.foodFlashT<=0){w.foodFlashT=.9;dmgFlash();beep(110,.12,'sawtooth',.04);}
+      if(L.hp<=0&&!w.over){w.over=true;showEnd(L.name+' IS DOWN','Starved out — the crew pulls you out. The region resets. Keep the water flowing and the greenhouse fed, Commander.',()=>startGround(w.region));}
+    }
+  }
+}
 function v9SurvivalTick(w,dt){
   const sv=w.surv,L=w.leader;
   let o2d,h2od;
@@ -3830,7 +4268,7 @@ function updateGround(dt){
   const w=W;w.time+=dt;
   if(Math.abs(camera.fov-58)>.1){camera.fov=lerp(camera.fov,58,1-Math.exp(-3*dt));camera.updateProjectionMatrix();}
   const L=w.leader,st=getStick();
-  const maxSp=5.4*woundF(L);
+  const maxSp=5.4*woundF(L)*stamF(w); /* v11: a starving crew (chain chapters) moves slower */
   let targetV;
   if(st.mag>0||IN.joy.active){
     /* stick held: the stick wins and cancels any tap target (v8.3) */
@@ -3873,11 +4311,15 @@ function updateGround(dt){
   w.lastPhase=ph;
   /* v9: driving physics / interior clamp / survival — AFTER the protected
      movement segment, BEFORE the crew follow and the camera */
-  v9PostMove(w,dt);v9SurvivalTick(w,dt);v92Tick(w,dt);
+  v9PostMove(w,dt);v9SurvivalTick(w,dt);v92Tick(w,dt);v11SystemsTick(w,dt);
   /* --- crew life: when SARGE rests, DOC goes and WORKS on a structure --- */
   if(L.speed<0.3)w.idleT+=dt;else{w.idleT=0;w.docWork=null;}
   if(!w.docWork&&w.idleT>2.5){
-    const sAny=w.structs.find(s2=>s2.id!=='pad');
+    /* v11: in weathering country DOC works the MOST DAMAGED structure
+       first — his rounds are the colony's repair crew */
+    let sAny=null;
+    if(w.eff.weather){let worst=1e9;for(const s2 of w.structs){if(s2.id!=='pad'&&s2.hp<s2.max&&s2.hp<worst){worst=s2.hp;sAny=s2;}}}
+    if(!sAny)sAny=w.structs.find(s2=>s2.id!=='pad');
     if(sAny)w.docWork={stage:'go',s:sAny,t:0};
   }
   if(w.docWork){
@@ -3886,7 +4328,9 @@ function updateGround(dt){
     else if(dw.stage==='work'){dw.t+=dt;
       doc.m.userData.parts.aR.sh.rotation.x=-1.15+Math.sin(w.time*7)*.35; /* wrenching */
       if(Math.random()<dt*2)w.bursts.spawn(dw.s.pos.clone().add(new THREE.Vector3(0,1,0)),0xfff2b0,2,1.2,.6);
-      if(dw.t>2.4)dw.stage='back';}
+      if(dw.t>2.4){dw.stage='back';
+        if(dw.s.hp<dw.s.max){dw.s.hp=Math.min(dw.s.max,dw.s.hp+18); /* v11: DOC's work is a real repair now */
+          if(w.eff.weather)toast('🔧 DOC PATCHED THE '+dw.s.def.name.toUpperCase()+' — '+Math.round(dw.s.hp/dw.s.max*100)+'%');}}}
     else if(dw.stage==='back'&&doc.pos.distanceTo(L.pos)<3.6){w.docWork=null;w.idleT=0;}
   }
   /* --- downed crew: a teammate who reaches them brings them back --- */
@@ -4047,7 +4491,7 @@ function updateGround(dt){
         saveGame();
       }else toast('REPAIRS NEED 5 MATERIALS');
     }else{
-    const def=STRUCTS[w.selStruct]||STRUCTS[0];
+    const def=(STRUCTS[w.selStruct]&&structAvail(w.selStruct,w.region))?STRUCTS[w.selStruct]:(STRUCTS[recommendedStruct()]||STRUCTS[0]);
     if(w.materials>=def.cost){
       const px=L.pos.x+Math.sin(L.heading)*2.8,pz=L.pos.z+Math.cos(L.heading)*2.8;
       let okPlace=true;
@@ -4067,9 +4511,13 @@ function updateGround(dt){
     const m=buildLander(new THREE.MeshStandardMaterial({color:fl.color,roughness:.45,metalness:.4}));
     const lx=(Math.random()-.5)*44,lz=(Math.random()-.5)*44;
     m.position.set(lx,42,lz);w.scene.add(m);
-    w.lander={m,hp:3,x:lx,z:lz,fleet:fl};
-    toast(fl.name+' LANDER INBOUND!',2000);beep(220,.15,'sawtooth',.05);
-    say(fl.name+' lander inbound! Shoot it down before it lands and you earn ten materials.','warn');
+    /* v11: ARMORED CARRIERS from Ch.16 — bigger, tougher, and if one
+       touches down it DROPS MARTIANS at your walls */
+    const carrier=w.eff.cannon2&&Math.random()<.35;
+    if(carrier)m.scale.setScalar(1.4);
+    w.lander={m,hp:carrier?9:3,x:lx,z:lz,fleet:fl,carrier};
+    toast(carrier?'🛸 '+fl.name+' ARMORED CARRIER INBOUND — IT CARRIES MARTIANS!':fl.name+' LANDER INBOUND!',2200);beep(220,.15,'sawtooth',.05);
+    say(carrier?fl.name+' is sending an armored carrier — it carries Martians. Shoot it down before it lands!':fl.name+' lander inbound! Shoot it down before it lands and you earn ten materials.','warn');
   }
   if(w.lander){
     const ld=w.lander,gy=groundHeightAt(ld.x,ld.z);
@@ -4077,7 +4525,13 @@ function updateGround(dt){
     if(ld.m.position.y-gy<8)ld.m.userData.flame.scale.setScalar(1.2);
     if(ld.m.position.y-gy<.4){
       w.bursts.spawn(ld.m.position,0xd9a068,20,4,1);
-      toast(ld.fleet.name+' CLAIMED A SPOT — SHOOT THE NEXT ONE DOWN',2600);
+      if(ld.carrier){ /* v11: the carrier disgorges its passengers */
+        toast('🛸 CARRIER DOWN — MARTIANS DROPPING AT YOUR WALLS!',2600);
+        say('The carrier is down and its Martians are dropping right here! Fight them off!','warn');
+        for(let ci=0;ci<3;ci++){const cm=buildMartian();const cx=ld.x+(Math.random()-.5)*5,cz=ld.z+(Math.random()-.5)*5;
+          cm.position.set(cx,groundHeightAt(cx,cz),cz);w.scene.add(cm);
+          w.martians.push({m:cm,kind:'',hp:3+Math.floor(w.region/3),pos:cm.position,vel:new THREE.Vector3(),heading:0,speed:0,atkT:0,dead:false,speedMax:Math.min(3.2,2.1+w.region*.045)});}
+      }else toast(ld.fleet.name+' CLAIMED A SPOT — SHOOT THE NEXT ONE DOWN',2600);
       w.scene.remove(ld.m);w.lander=null;
     }
   }
@@ -4114,7 +4568,7 @@ function updateGround(dt){
     if(target){
       G.shots++;
       const from=L.pos.clone().add(new THREE.Vector3(0,1.45,0));
-      const aimY=target.kind==='martian'?1.1:1.6;
+      const aimY=(target.ref&&target.ref.fly)?6.2:(target.kind==='martian'?1.1:1.6); /* v11: aim UP at flyers */
       const dir=target.pos.clone().add(new THREE.Vector3(0,aimY,0)).sub(from).normalize();
       w.bolts.fire(from,dir,42,0x7ae0ff,false,1);
       beep(920,.04,'square',.028);
@@ -4156,8 +4610,9 @@ function updateGround(dt){
   w.turretT-=dt;
   for(const s of w.structs){
     if(s.id!=='turret')continue;
+    if(w.eff.power&&w.power.dark)continue; /* v11: a dark grid means silent turrets */
     let best=null,bd=19;
-    for(const mt of w.martians){const d=s.pos.distanceTo(mt.m.position);if(d<bd){bd=d;best=mt;}}
+    for(const mt of w.martians){if(mt.burrowed||mt.fly)continue;const d=s.pos.distanceTo(mt.m.position);if(d<bd){bd=d;best=mt;}}
     if(best){
       const head=s.g.userData.head;
       const want=Math.atan2(best.m.position.x-s.pos.x,best.m.position.z-s.pos.z);
@@ -4169,45 +4624,101 @@ function updateGround(dt){
         beep(700,.04,'square',.02);}
     }
   }
+  /* --- v11 ANTI-AIR turrets: the only guns that reach flyers --- */
+  w.aaT-=dt;
+  for(const s of w.structs){
+    if(s.id!=='aa')continue;
+    if(w.eff.power&&w.power.dark)continue;
+    let best=null,bd=26;
+    for(const mt of w.martians){if(!mt.fly||mt.dead)continue;const d=s.pos.distanceTo(mt.m.position);if(d<bd){bd=d;best=mt;}}
+    if(best){
+      const head=s.g.userData.head;
+      const want=Math.atan2(best.m.position.x-s.pos.x,best.m.position.z-s.pos.z);
+      head.rotation.y=angLerp(head.rotation.y,want,1-Math.exp(-6*dt));
+      if(w.aaT<=0){w.aaT=.45;
+        w.bolts.fire(s.pos.clone().add(new THREE.Vector3(0,2.1,0)),best.m.position.clone().add(new THREE.Vector3(0,.4,0)).sub(s.pos.clone().add(new THREE.Vector3(0,2.1,0))).normalize(),46,0xff9040,false,1);
+        w.bursts.spawn(best.m.position.clone().add(new THREE.Vector3(0,.4,0)),0xff9040,5,3,0);
+        damageMartian(best);
+        beep(880,.04,'square',.02);}
+    }
+  }
   /* v9 RAIDS (feature 1): the Martians are ALREADY here — hunting packs
      come at the colony while you build, in EVERY region from region 1.
      They go for you and for your structures. First pack ~26s in. */
-  if(w.waveState==='build'&&!w.over&&CHAPTERS[w.region].martians){
+  if(w.waveState==='build'&&!w.over&&w.eff.martians){
     w.raidT-=dt;
     if(w.raidT<=0&&w.martians.length<6){
       w.raidT=Math.max(16,30-w.region*.6)+Math.random()*8;
-      spawnMartians(w,1+Math.floor(Math.random()*2)+(w.built>=4?1:0),54);
+      spawnMartians(w,1+Math.floor(Math.random()*2)+(w.built>=4?1:0)+(w.raidAdd||0),54);
       if(w.built>=1){toast('👽 MARTIANS ON THE GROUND — THEY\'RE AFTER YOUR COLONY',2200);say('Martians on the ground! They are going for you and your buildings — fight them off, Commander!','warn');}
     }
   }
   /* --- Martian wave — v9 (feature 2): EVERY region, once the build-out
      is done. Count, armor and speed all scale. Survive it to claim. --- */
-  if(w.built>=w.goal&&w.waveState==='build'&&!w.rivalLander&&CHAPTERS[w.region].martians){
+  if(w.finaleDelay>0)w.finaleDelay-=dt; /* v11: the breather between finale stages */
+  if(w.built>=w.goal&&w.waveState==='build'&&!w.rivalLander&&!(w.finaleDelay>0)&&w.eff.martians&&w.mode!=='holdout'){
     w.waveState='wave';w.waveSkyT=3;toast('⚠ MARTIAN WAVE INCOMING',2600);beep(180,.25,'sawtooth',.06);shriek();setTimeout(shriek,450);
     say('Martian wave incoming! Defend the colony — hold FIRE and your suit will aim.','warn');
-    spawnMartians(w,4+Math.ceil(w.region*.8),52);
+    spawnMartians(w,Math.round((4+Math.ceil(w.region*.8))*(w.waveMul||1))+(w.finaleStage?w.finaleStage*2:0),52);
+  }
+  /* v12 HOLDOUT driver: once the colony has teeth (3 structures),
+     the waves come endlessly — each one bigger and tougher than the
+     last, with a short breather to rebuild between them. There is
+     no claim here and no waveDone: the run ends only when the
+     colony falls (pad or leader), and every cleared wave banks the
+     score immediately. */
+  if(w.mode==='holdout'&&w.waveState==='build'&&!w.over){
+    if(w.holdoutT>0)w.holdoutT-=dt;
+    else if(w.built>=3){
+      w.waveState='wave';w.waveSkyT=3;
+      const wn=w.holdoutWave+1;
+      toast('🌊 HOLDOUT WAVE '+wn+' INCOMING',2400);beep(180,.25,'sawtooth',.06);shriek();
+      say('Holdout wave '+wn+', Commander. Hold what you took.','warn');
+      spawnMartians(w,3+wn*2+Math.ceil(w.region*.4),52);
+    }
   }
   for(let i=w.martians.length-1;i>=0;i--){
     const mt=w.martians[i];
     if(mt.dead){w.bursts.spawn(mt.pos.clone().add(new THREE.Vector3(0,1,0)),0xaaff70,22,6,0);w.rings.spawn(mt.pos.clone().add(new THREE.Vector3(0,1,0)),0xaaff70,8);boom(mt.pos.distanceTo(L.pos));hitStop();w.scene.remove(mt.m);w.martians.splice(i,1);continue;}
     let tgt=w.padS,td2=1e9,tgtCrew=null;
+    const wCrew=mt.kind==='elite'?.55:1; /* v11: elites hunt people first */
     for(const s of w.structs){const d=s.pos.distanceTo(mt.pos);if(d<td2){td2=d;tgt=s;}}
-    if(L.pos.distanceTo(mt.pos)<td2){tgt=null;tgtCrew=null;}
+    if(L.pos.distanceTo(mt.pos)*wCrew<td2){tgt=null;tgtCrew=null;}
     for(const c of w.crew){ /* Martians also hunt the crew — people matter */
       if(c===L||c.down)continue;
-      const d=c.pos.distanceTo(mt.pos);if(d<td2){td2=d;tgt=null;tgtCrew=c;}}
+      const d=c.pos.distanceTo(mt.pos)*wCrew;if(d<td2){td2=d;tgt=null;tgtCrew=c;}}
+    if(w.escort&&w.escort.state==='run'){const d=w.escort.pos.distanceTo(mt.pos);if(d<td2){td2=d;tgt=null;tgtCrew=w.escort;}} /* v11: the convoy is a target too */
     const tp=tgt?tgt.pos:(tgtCrew?tgtCrew.pos:L.pos);
+    if(mt.burrowed){ /* v11: underground travel — no attacks, no being shot */
+      const surfR=w.structs.some(s=>s.id==='seismic'&&s.born>=1)?20:10;
+      if(td2<surfR){mt.burrowed=false;mt.m.visible=true;
+        w.bursts.spawn(mt.pos.clone().add(new THREE.Vector3(0,.6,0)),0xd9a068,16,4,1);
+        if(surfR===20){toast('📡 SEISMIC SENSOR — BURROWER SURFACING!');say('Seismic sensor — a burrower is surfacing inside the perimeter!','warn');}
+        else say('Something is bursting out of the ground!','warn');
+      }else{
+        if(Math.random()<dt*3)w.bursts.spawn(mt.pos.clone().add(new THREE.Vector3(0,.3,0)),0xc98a5a,2,1.2,.8);
+        const bdx=tp.x-mt.pos.x,bdz=tp.z-mt.pos.z,bd2=Math.hypot(bdx,bdz)||1;
+        mt.pos.x+=bdx/bd2*(mt.speedMax||2.2)*dt;mt.pos.z+=bdz/bd2*(mt.speedMax||2.2)*dt;
+        mt.pos.y=groundHeightAt(mt.pos.x,mt.pos.z);
+        continue;
+      }
+    }
     const dx=tp.x-mt.pos.x,dz=tp.z-mt.pos.z,d=Math.hypot(dx,dz);
     /* v9.1: a structure's bulk counts — a Martian stops at its WALL
        (centre distance minus footprint radius), not inside it; it
        used to walk into the dome's shell and attack the centre. */
     const effD=tgt?d-((STRUCT_R[tgt.id]||2.6)+.55):d;
-    const sp=(tgt?effD>.9:d>2.4)?(mt.speedMax||2.1):0;
+    /* v11: floodlight pools slow Martians — unless the grid is dark */
+    let spF=1;
+    if(w.floods&&w.floods.length&&(!w.eff.power||!w.power.dark))
+      for(const f of w.floods){if(Math.hypot(f.pos.x-mt.pos.x,f.pos.z-mt.pos.z)<6.5){spF=.55;break;}}
+    const sp=(tgt?effD>.9:d>2.4)?(mt.speedMax||2.1)*spF:0;
     mt.vel.x=lerp(mt.vel.x,d>0?dx/d*sp:0,1-Math.exp(-4*dt));
     mt.vel.z=lerp(mt.vel.z,d>0?dz/d*sp:0,1-Math.exp(-4*dt));
     mt.pos.x+=mt.vel.x*dt;mt.pos.z+=mt.vel.z*dt;
-    pushOutStruct(w,mt.pos,.55); /* v9.1: and never inside a non-target structure */
-    mt.pos.y=groundHeightAt(mt.pos.x,mt.pos.z);
+    if(!mt.fly)pushOutStruct(w,mt.pos,.55); /* v9.1: and never inside a non-target structure — v11: flyers pass OVER */
+    mt.pos.y=groundHeightAt(mt.pos.x,mt.pos.z)+(mt.fly?5.5:0); /* v11: flyers hold altitude */
+    if(mt.wings)mt.wings.forEach((wg,i)=>{wg.rotation.x=Math.sin(w.time*16+i*2.4)*.55;});
     mt.speed=Math.hypot(mt.vel.x,mt.vel.z);
     if(mt.speed>.3)mt.heading=angLerp(mt.heading,Math.atan2(mt.vel.x,mt.vel.z),1-Math.exp(-6*dt));
     mt.m.rotation.y=mt.heading;
@@ -4219,17 +4730,19 @@ function updateGround(dt){
     if(tgt?effD<=1.5:d<=2.6){ /* attack — structures: from the wall */
       mt.atkT-=dt;
       if(mt.atkT<=0){mt.atkT=.8;
-        if(tgt){tgt.hp-=9;w.bursts.spawn(tgt.pos.clone().add(new THREE.Vector3(0,1,0)),0xff7040,6,3,0);
+        if(tgt){tgt.hp-=(mt.kind==='brute'?22:9);w.bursts.spawn(tgt.pos.clone().add(new THREE.Vector3(0,1,0)),0xff7040,6,3,0);
           if(tgt.hp<=0&&tgt.id!=='pad'){toast('STRUCTURE DESTROYED!');say('Structure destroyed! Rebuild it when the wave breaks.','warn');
             if(w.inside&&w.inside.s===tgt)v9Exit(w); /* v9: your building comes down around you — out you come */
             if(tgt.interior){w.scene.remove(tgt.interior.g);tgt.interior=null;}
             w.scene.remove(tgt.g);if(tgt.link)w.scene.remove(tgt.link);if(tgt.scaffold)w.scene.remove(tgt.scaffold);
             w.structs.splice(w.structs.indexOf(tgt),1);if(w.built>0)w.built--;buildPaletteUI();}
-          if(tgt&&tgt.id==='pad'&&tgt.hp<=0&&!w.over){w.over=true;showEnd('REGION LOST','The Martians smashed the Landing Pad. Fly back in and hold it this time.',()=>startFlight(w.region));}
-        }else if(tgtCrew){tgtCrew.hp-=11;w.bursts.spawn(tgtCrew.pos.clone().add(new THREE.Vector3(0,1.2,0)),0xff7040,6,3,0);
+          if(tgt&&(tgt.id==='pad'||tgt.id==='pad2')&&tgt.hp<=0&&!w.over){w.over=true;if(w.mode==='holdout')holdoutEnd(w);else showEnd('REGION LOST',tgt.id==='pad2'?'The Martians smashed your SECOND landing pad. Two bases means two to hold — fly back in and hold them both.':'The Martians smashed the Landing Pad. Fly back in and hold it this time.',()=>startFlight(w.region));}
+        }else if(tgtCrew){tgtCrew.hp-=(mt.kind==='brute'?18:11);w.bursts.spawn(tgtCrew.pos.clone().add(new THREE.Vector3(0,1.2,0)),0xff7040,6,3,0);
           tgtCrew.m.userData.stumbleT=.5;
           if(tgtCrew.hp<=0&&!tgtCrew.down){tgtCrew.down=true;tgtCrew.reviveT=0;
-            toast('🚑 '+tgtCrew.name+' IS DOWN');say(tgtCrew.name+' is down! Get to him and stand close — you can bring him back.','warn');}
+            if(tgtCrew.isEscort){w.escort.state='dead';w.scene.remove(tgtCrew.m);
+              toast('💥 THE CONVOY IS LOST');say('The convoy is lost, Commander. The supplies are gone — the region still stands. Build on.','warn');}
+            else{toast('🚑 '+tgtCrew.name+' IS DOWN');say(tgtCrew.name+' is down! Get to him and stand close — you can bring him back.','warn');}}
         }else if(w.inside){/* v9: sealed inside — it claws the walls instead */
           const sIn=w.inside.s;sIn.hp-=4;w.bursts.spawn(sIn.pos.clone().add(new THREE.Vector3(0,1,0)),0xff7040,5,3,0);
         }else if(w.vehicle){/* v9: the VEHICLE takes the hit, not the driver */
@@ -4239,13 +4752,29 @@ function updateGround(dt){
             w.vehicle=null;L.m.visible=true;L.pos.set(veh.pos.x+2.4,groundHeightAt(veh.pos.x+2.4,veh.pos.z+1),veh.pos.z+1);L.vel.set(0,0,0);
             w.smoke.spawn(veh.pos.clone().add(new THREE.Vector3(0,1,0)),0x3a3a40,10,1.5,1,2.6,2.8,.45);}
         }else{L.hp-=7;dmgFlash();shake(.25);L.m.userData.stumbleT=.5;beep(120,.1,'sawtooth',.05);
-          if(L.hp<=0&&!w.over){w.over=true;showEnd(L.name+' IS DOWN','The crew pulls you out. The region resets — Mars does not forgive twice.',()=>startGround(w.region));}}
+          if(L.hp<=0&&!w.over){w.over=true;if(w.mode==='holdout')holdoutEnd(w);else showEnd(L.name+' IS DOWN','The crew pulls you out. The region resets — Mars does not forgive twice.',()=>startGround(w.region));}}
       }
     }
   }
   if(w.waveState==='wave'&&w.martians.length===0&&!w.over){
-    w.waveDone=true;w.waveState='done';
-    say('Wave broken. The colony stands.','story');
+    /* v12 HOLDOUT: a cleared wave is banked at once (best score is
+       saved the moment it is earned), then the breather runs */
+    if(w.mode==='holdout'){
+      w.holdoutWave++;w.waveState='build';w.holdoutT=14;
+      if((EXTRAS.holdoutBest[w.region]||0)<w.holdoutWave){EXTRAS.holdoutBest[w.region]=w.holdoutWave;saveGame();}
+      toast('🌊 WAVE '+w.holdoutWave+' HELD — BEST HERE: '+EXTRAS.holdoutBest[w.region],2600);
+      say('Wave '+w.holdoutWave+' held, Commander. Fourteen seconds to rebuild — then they come again, bigger.','story');
+    }
+    /* v11 FINALE (Ch.30): the last assault comes in THREE stages —
+       breaking one wave is not the end at the south pole */
+    else if(w.eff.finale&&(w.finaleStage||1)<3){
+      w.finaleStage=(w.finaleStage||1)+1;w.finaleDelay=10;w.waveState='build';
+      toast('⚠ STAGE '+w.finaleStage+' OF 3 — THE POLE IS NOT DONE WITH YOU',2800);
+      say('Stage '+(w.finaleStage-1)+' broken — but the pole is not done with you, Commander. Stage '+w.finaleStage+' of three is coming. Ten seconds to breathe.','warn');
+    }else{
+      w.waveDone=true;w.waveState='done';
+      say('Wave broken. The colony stands.','story');
+    }
   }
   /* v8.2 DEEP BUILDING (Sidney, Dec 15 ~2:27 PM): reaching the settlement
      goal no longer ends the region on the spot. The region becomes READY —
@@ -4280,7 +4809,8 @@ function updateGround(dt){
   const def=STRUCTS[w.selStruct]||STRUCTS[0];
   const claimPct=Math.min(100,Math.round(w.built/w.goal*100));
   if(!Tut.active){
-    if(w.rivalLander)setObj('🏴 DESTROY THE '+w.rivalLander.fleet.name+' LANDER — then claim this region');
+    if(w.mode==='holdout')setObj(w.waveState==='wave'?('🌊 HOLDOUT — WAVE '+(w.holdoutWave+1)+' · Martians left: '+w.martians.length):('🌊 HOLDOUT — WAVES HELD '+w.holdoutWave+' · '+(w.built<3?'BUILD '+w.built+' / 3 TO START THE WAVES':'NEXT WAVE SOON — REBUILD AND RELOAD')));
+    else if(w.rivalLander)setObj('🏴 DESTROY THE '+w.rivalLander.fleet.name+' LANDER — then claim this region');
     else if(w.waveState==='wave')setObj('👽 SURVIVE THE WAVE — Martians left: '+w.martians.length);
     else if(w.built>=w.goal&&!w.waveDone)setObj('👽 BUILD-OUT DONE — the Martians get one last say: survive the wave, then CLAIM');
     else if(G.hull<60)setObj('🔧 HULL '+Math.round(G.hull)+'% — stand by your ship + ACTION to repair · then build '+w.built+' / '+w.goal);
@@ -4288,11 +4818,33 @@ function updateGround(dt){
     else setObj('🔨 BUILD — '+w.built+' / '+w.goal+' structures · REGION PROGRESS '+claimPct+'% · ACTION places: '+def.name);
   }
   v92Prompt(w);
-  setStats('REGION '+(w.region+1)+' / 30 — '+REGIONS[w.region][1]+(G.settlement?'   ·   🏠 '+G.settlement:'')+'   ·   MATERIALS '+Math.floor(w.materials)+'   ·   '+L.name+' '+Math.max(0,Math.round(L.hp))+'%   ·   PAD '+Math.max(0,Math.round(w.padS.hp/w.padS.max*100))+'%'+(G.hull<100?'   ·   HULL '+Math.round(G.hull)+'%':''));
+  setStats('REGION '+(w.region+1)+' / 30 — '+REGIONS[w.region][1]+(G.settlement?'   ·   🏠 '+G.settlement:'')+'   ·   MATERIALS '+Math.floor(w.materials)+'   ·   '+L.name+' '+Math.max(0,Math.round(L.hp))+'%   ·   PAD '+Math.max(0,Math.round(w.padS.hp/w.padS.max*100))+'%'+(G.hull<100?'   ·   HULL '+Math.round(G.hull)+'%':'')
+    +(w.eff.power?'   ·   ⚡ '+Math.round(w.power.charge)+'/'+Math.round(w.power.cap)+(w.power.dark?' — GRID DARK':''):'')
+    +(w.eff.chain?'   ·   🍽 FOOD '+Math.round(w.surv.food)+'%':'')
+    +(w.storm.active?'   ·   🌪 DUST STORM':'')
+    +(w.eff.blackout?'   ·   📡 SENSORS DOWN — FIGHT BY THE NARRATOR':'')
+    +(w.eff.finale&&w.finaleStage?'   ·   ⚔ FINALE STAGE '+w.finaleStage+' / 3':'')
+    +(w.mode==='holdout'?'   ·   🌊 HOLDOUT WAVES HELD '+w.holdoutWave:'')
+    +(w.mode==='hardmars'?'   ·   🔴 HARD MARS':'')
+    +(w.mode==='weekly'?'   ·   📅 WEEKLY CHALLENGE':'')
+    +(w.mode==='drops'?'   ·   🎁 MONTHLY DROP':''));
 }
 function claimRegion(){
-  G.taken[W.region]=true;
-  const last=W.region>=29;
+  /* v12: WHAT a claim means depends on the run. Campaign claims the
+     region for the campaign. A weekly/monthly challenge claim
+     records ONLY that challenge's completion (region + twists,
+     under its calendar key) — the campaign map is untouched.
+     A Hard Mars claim advances the separate NG+ progress only. */
+  const mode=W.mode,last=W.region>=29;
+  if(mode==='weekly'||mode==='drops'){
+    const book=mode==='weekly'?EXTRAS.weeklyDone:EXTRAS.monthlyDone;
+    if(MODE.key)book[MODE.key]={region:W.region,mods:MODE.mods.slice()};
+    saveGame();
+  }else if(mode==='hardmars'){
+    EXTRAS.ngTaken[W.region]=true;if(last)EXTRAS.ngWon=true;saveGame();
+  }else{
+    G.taken[W.region]=true;
+  }
   /* CEREMONY: raise the colony flag over the Landing Pad first */
   const pole=cyl(.05,.05,3.4,MAT.darkMetal,0,0,0,8);
   const flagG=new THREE.Group();
@@ -4305,19 +4857,36 @@ function claimRegion(){
   W.bursts.spawn(W.padS.pos.clone().add(new THREE.Vector3(0,2,0)),0xffcf4d,36,7,3);
   boom(6);shake(.3);
   beep(523,.12,'square',.05);setTimeout(()=>beep(659,.12,'square',.05),130);setTimeout(()=>beep(784,.22,'square',.06),260);
-  toast(last?'👑 YOU TOOK OVER MARS':'🏴 REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),2400);
-  if(last)say('You did it, Commander. All thirty regions. YOU TOOK OVER MARS — humanity has a new home, because you took it.','story');
-  else say('Region claimed! '+REGIONS[W.region][1]+' is yours. '+Object.keys(G.taken).length+' of thirty regions held for humanity.','story');
-  W.ceremony={t:0,flag:flagG,baseY,done:false,end:{
-    title:last?'YOU TOOK OVER MARS':'REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),
-    text:last?'All 30 regions are yours. Humanity has a new home — because you took it.':
-    'The flag flies over '+REGIONS[W.region][1]+'. '+(Object.keys(G.taken).length)+' of 30 regions held for humanity.',
-    fn:()=>{if(last){G.won=true;saveGame();G.phase='credits';$('credOvl').style.display='flex';}else{saveGame();showMap();}}}};
+  let end;
+  if(mode==='weekly'||mode==='drops'){
+    toast(mode==='weekly'?'📅 WEEKLY CHALLENGE COMPLETE':'🎁 MONTHLY DROP COMPLETE',2400);
+    say((mode==='weekly'?'Weekly challenge complete':'Monthly drop complete')+', Commander. '+REGIONS[W.region][1]+' — claimed under '+MODE.mods.map(modName).join(' and ')+'.','story');
+    end={title:mode==='weekly'?'📅 WEEKLY CHALLENGE COMPLETE':'🎁 MONTHLY DROP COMPLETE',
+      text:REGIONS[W.region][1]+' claimed under '+MODE.mods.map(modName).join(' + ')+'. '+(mode==='weekly'?'The week is yours — a new challenge lands Monday.':'The drop is yours — a new one lands next month.')+' Challenge runs never touch the campaign map.',
+      fn:()=>{exitMode();showModes();}};
+  }else if(mode==='hardmars'){
+    toast(last?'👑 HARD MARS CONQUERED':'🔴 HARD REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),2400);
+    if(last)say('Hard Mars is yours, Commander. All thirty regions, the hard way. There is nothing left on this planet that can stop you.','story');
+    else say('Hard region claimed! '+REGIONS[W.region][1]+' — '+Object.keys(EXTRAS.ngTaken).length+' of thirty on Hard Mars.','story');
+    end={title:last?'👑 HARD MARS CONQUERED':'🔴 HARD REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),
+      text:last?'All 30 regions, the hard way. HARD MARS CONQUERED.':
+      'The flag flies over '+REGIONS[W.region][1]+' — on Hard Mars. '+Object.keys(EXTRAS.ngTaken).length+' of 30 hard regions held.',
+      fn:()=>{exitMode();showModes();}};
+  }else{
+    toast(last?'👑 YOU TOOK OVER MARS':'🏴 REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),2400);
+    if(last)say('You did it, Commander. All thirty regions. YOU TOOK OVER MARS — humanity has a new home, because you took it.','story');
+    else say('Region claimed! '+REGIONS[W.region][1]+' is yours. '+Object.keys(G.taken).length+' of thirty regions held for humanity.','story');
+    end={title:last?'YOU TOOK OVER MARS':'REGION CLAIMED — '+REGIONS[W.region][1].toUpperCase(),
+      text:last?'All 30 regions are yours. Humanity has a new home — because you took it.':
+      'The flag flies over '+REGIONS[W.region][1]+'. '+(Object.keys(G.taken).length)+' of 30 regions held for humanity.',
+      fn:()=>{if(last){G.won=true;saveGame();G.phase='credits';$('credOvl').style.display='flex';}else{saveGame();showMap();}}};
+  }
+  W.ceremony={t:0,flag:flagG,baseY,done:false,end};
 }
 </script>
 <script>
 /* ============================== OVERLAYS / FLOW ============================== */
-const OVL=['titleOvl','briefOvl','howOvl','shopOvl','mapOvl','endOvl','nameOvl','credOvl'];
+const OVL=['titleOvl','briefOvl','howOvl','shopOvl','mapOvl','modesOvl','endOvl','nameOvl','credOvl'];
 /* v8.5: hideOverlays must also close Mission Control. mcOvl was not in
    OVL and mcClosePanel was never called from here, so any flow that
    hid overlays while MC was open left the panel up AND the game
@@ -4362,14 +4931,19 @@ function showMap(){
     grid.appendChild(d);
   });
   $('mapOvl').style.display='flex';
+  /* v12: the MODES overlay hangs off the campaign map; entering the
+     campaign from here always clears any mode context first, so a
+     mode can never leak into a campaign run */
+  $('btnModes').onclick=()=>{beep(740,.05,'square',.03);showModes();};
+  $('btnModesBack').onclick=()=>{beep(740,.05,'square',.03);showMap();};
   if(nextIdx>=30){
     $('mapSub').textContent='🏆 ALL 30 REGIONS HELD — MARS IS YOURS';
     $('btnMapGo').textContent='↺ NEW CAMPAIGN';
-    $('btnMapGo').onclick=()=>{hideOverlays();G.taken={};G.region=0;G.hull=100;G.won=false;G.settlement=null;G.tutDone={};saveGame();
+    $('btnMapGo').onclick=()=>{exitMode();hideOverlays();G.taken={};G.region=0;G.hull=100;G.won=false;G.settlement=null;G.tutDone={};saveGame();
       G.phase='title';G.scene=vista.scene;$('titleOvl').style.display='flex';refreshTitleButtons();};
   }else{
     $('btnMapGo').textContent='FLY TO NEXT REGION ▶';
-    $('btnMapGo').onclick=()=>{hideOverlays();G.hull=100;tapGo(()=>startFlight(nextIdx));};
+    $('btnMapGo').onclick=()=>{exitMode();hideOverlays();G.hull=100;tapGo(()=>startFlight(nextIdx));};
   }
 }
 let briefIdx=0;
@@ -5104,8 +5678,49 @@ window.TOM={
   iapState(){return{bridge:IAP.bridge,owned:Object.keys(IAP.owned),pending:Object.keys(IAP.pending),prices:Object.assign({},IAP.prices),restoring:IAP.restoring};},
   gateState(){return{free:Math.round(Gate.free*10)/10,FREE:Gate.FREE,landed:Gate.landed,shown:Gate.shown,previewPass:Gate.previewPass,subscribed:MarsStore.subscribed,price:MarsStore.price,bridge:MarsStore.bridge,productID:MarsStore.productID,subOvl:$('subOvl').style.display};},
   setSubscribed(v){MarsStore.receiveState({subscribed:!!v});return MarsStore.subscribed;},
-  chapter(i){const c=CHAPTERS[i];return c?{ch:c.ch,act:ACTS[c.act].n+' — '+ACTS[c.act].name,feat:c.feat,martians:c.martians,tank:c.tank,night:c.night}:null;},
+  chapter(i){const c=CHAPTERS[i];return c?{ch:c.ch,act:ACTS[c.act].n+' — '+ACTS[c.act].name,feat:c.feat,martians:c.martians,tank:c.tank,night:c.night,power:c.power,storm:c.storm,brute:c.brute,chain:c.chain,burrow:c.burrow,escort:c.escort,heat:c.heat,cannon2:c.cannon2,twoBase:c.twoBase,weather:c.weather,flyers:c.flyers,blackout:c.blackout,warmach:c.warmach,samples:c.samples,elite:c.elite,finale:c.finale,goal:c.goal}:null;},
+  /* v11 systems hooks */
+  sysState(){if(!W)return null;const P=W.power;return{power:W.eff.power?{charge:Math.round(P.charge*10)/10,cap:P.cap,out:Math.round(P.out*100)/100,load:Math.round(P.load*100)/100,dark:P.dark}:null,
+    storm:{flag:W.eff.storm,active:W.storm.active,t:Math.round(W.storm.t*10)/10,next:Math.round(W.storm.next*10)/10},
+    chain:W.eff.chain?{food:Math.round(W.surv.food*10)/10,tank:Math.round(W.chain.tank*10)/10}:null,
+    floods:W.floods?W.floods.length:0,
+    escort:W.escort?W.escort.state:null,escortPos:(W.escort&&W.escort.pos)?{x:+W.escort.pos.x.toFixed(1),z:+W.escort.pos.z.toFixed(1)}:null,samples:W.samplesGot||0,
+    finaleStage:W.finaleStage||1,structs:W.structs.map(s=>s.id)};},
+  setCharge(v){if(W){W.power.charge=v;}return W?W.power.charge:null;},
+  setFood(v){if(W){W.surv.food=v;}return W?W.surv.food:null;},
+  forceStorm(){if(W){W.storm.active=true;W.storm.t=20;}return W?W.storm.active:null;},
+  setStormT(v){if(W)W.storm.t=v;return W?W.storm.t:null;},
+  martianKinds(){return W?W.martians.map(m=>m.kind||''):null;},
+  burrowState(){if(!W||!W.martians)return null;const b=W.martians.filter(m=>m.kind==='burrow');return{total:b.length,underground:b.filter(m=>m.burrowed).length};},
+  forceEscort(){if(W&&W.escort)W.escort.t=0;},
+  samplePos(){if(!W||!W.sampleSites)return null;const s=W.sampleSites.find(s2=>!s2.got);return s?{x:s.pos.x,z:s.pos.z}:null;},
+  structSetHp(id,hp){if(!W)return false;const s=W.structs.find(s2=>s2.id===id);if(!s)return false;s.hp=hp;return true;},
+  structHp(id){if(!W)return null;const s=W.structs.find(x=>x.id===id);return s?{hp:Math.round(s.hp),max:s.max}:null;},
+  buildAt(id){if(!W)return false;const idx=STRUCTS.findIndex(s=>s.id===id);if(idx<0||!structAvail(idx,W.region))return false;
+    const L=W.leader,px=L.pos.x+Math.sin(L.heading)*4.5,pz=L.pos.z+Math.cos(L.heading)*4.5;
+    constructStructure(W,STRUCTS[idx],px,pz);return true;},
   modes(){return MODES.map(m=>({id:m.id,name:m.name,built:m.built}));},
+  /* v12 extras hooks */
+  modeState(){const wc=weeklyChallenge(),md=monthlyDrop();return{active:MODE.active,region:MODE.region,mods:MODE.mods.slice(),key:MODE.key,
+    hpMul:MODE.hpMul,spdMul:MODE.spdMul,matF:MODE.matF,waveMul:MODE.waveMul,raidAdd:MODE.raidAdd,
+    weekly:{key:wc.key,region:wc.region,mods:wc.mods,done:!!EXTRAS.weeklyDone[wc.key]},
+    monthly:{key:md.key,region:md.region,mods:md.mods,done:!!EXTRAS.monthlyDone[md.key]},
+    holdoutBest:Object.assign({},EXTRAS.holdoutBest),ngTaken:Object.keys(EXTRAS.ngTaken).length,ngWon:EXTRAS.ngWon,ngUnlocked:!!(G.won||EXTRAS.ngWon),
+    modesOvl:$('modesOvl').style.display,
+    worldMode:W?W.mode:null,holdoutWave:W?W.holdoutWave||0:0,stormPerm:W?!!W.stormPerm:false,
+    eff:W?{martians:W.eff.martians,storm:W.eff.storm,night:W.eff.night,power:W.eff.power,brute:W.eff.brute,flyers:W.eff.flyers,blackout:W.eff.blackout}:null};},
+  openModes(){showModes();return $('modesOvl').style.display;},
+  launchMode(id,region){ /* harness entry — mirrors the overlay buttons exactly */
+    if(id==='holdout'){if(!G.taken[region||0])return false;launchMode('holdout',region||0,[],null);return true;}
+    if(id==='weekly'){const c=weeklyChallenge();launchMode('weekly',c.region,c.mods,c.key);return true;}
+    if(id==='drops'){const c=monthlyDrop();launchMode('drops',c.region,c.mods,c.key);return true;}
+    if(id==='hardmars'){if(!(G.won||EXTRAS.ngWon))return false;launchMode('hardmars',region||0,[],null);return true;}
+    return false;},
+  exitMode(){exitMode();return MODE.active;},
+  setWon(v){G.won=!!v;return G.won;},
+  setTaken(i,v){if(v)G.taken[i]=true;else delete G.taken[i];return Object.keys(G.taken).length;},
+  claimNow(){const b=$('claimBtn');if(W&&W.ready&&b){b.click();return true;}return false;},
+  weekKey(){return isoWeekKey();},monthKey(){return monthKey();},
   vehicles(){return W?W.vehicles.map(v=>v.kind):null;},
   shopOpen(){return $('shopOvl').style.display==='flex';},
   shopButtons(){return Array.prototype.map.call(document.querySelectorAll('.buyBtn'),b=>({text:b.textContent,cls:b.className}));},
@@ -5317,6 +5932,22 @@ setObj('');setStats('');
     if(s.muted){muted=true;$('muteBtn').textContent='🔇';}
     if(s.narr===false){Narr.on=false;$('narrBtn').textContent='🎙 VOICE OFF';}
     if(typeof s.gateFree==='number'&&s.gateFree>0&&window.Gate)Gate.free=Math.min(Gate.FREE,s.gateFree);
+    /* v12: extras restore — same sanitize discipline as the campaign:
+       only clean, in-range values come back; anything else is dropped */
+    if(s.extras&&typeof s.extras==='object'){
+      const ex=s.extras;
+      const regionMap=(o,ok)=>{const out={};if(o&&typeof o==='object'&&!Array.isArray(o))
+        for(const k of Object.keys(o)){const n=Number(k);if(Number.isInteger(n)&&n>=0&&n<30&&ok(o[k]))out[n]=o[k];}return out;};
+      EXTRAS.holdoutBest=regionMap(ex.holdoutBest,v=>typeof v==='number'&&v>0);
+      EXTRAS.ngTaken=regionMap(ex.ngTaken,v=>!!v);
+      const doneMap=o=>{const out={};if(o&&typeof o==='object'&&!Array.isArray(o))
+        for(const k of Object.keys(o)){const v=o[k];
+          if(v&&typeof v==='object'&&Number.isInteger(v.region)&&v.region>=0&&v.region<30)
+            out[k]={region:v.region,mods:Array.isArray(v.mods)?v.mods.filter(m=>typeof m==='string'):[]};}return out;};
+      EXTRAS.weeklyDone=doneMap(ex.weeklyDone);
+      EXTRAS.monthlyDone=doneMap(ex.monthlyDone);
+      EXTRAS.ngWon=!!ex.ngWon;
+    }
   }catch(e){/* a corrupt save must never brick the title screen */}
 })();
 refreshTitleButtons();
