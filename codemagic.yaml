@@ -71,7 +71,7 @@ workflows:
         script: |
           latest=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" 2>/dev/null || echo 0)
           next=$((latest + 1))
-          if [ "$next" -lt 1 ]; then next=1; fi
+          if [ "$next" -lt 12 ]; then next=12; fi
           echo "Setting CFBundleVersion to $next"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $next" ios/BuildOnMars/Info.plist
       - name: Build the .ipa
